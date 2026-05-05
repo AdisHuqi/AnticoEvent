@@ -1,0 +1,169 @@
+const db = require('../config/database');
+
+exports.getAllRewards = async (req, res) => {
+  try {
+    const connection = await db.getConnection();
+    const [rewards] = await connection.query('SELECT * FROM rewards ORDER BY coins_required ASC');
+    connection.release();
+
+    return res.status(200).json({ rewards });
+  } catch (error) {
+    console.error('Get rewards error:', error);
+    return res.status(500).json({ message: 'Server error', error: error.message });
+  }
+};
+
+exports.getRewardById = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const connection = await db.getConnection();
+
+    const [rewards] = await connection.query('SELECT * FROM rewards WHERE id = ?', [id]);
+
+    if (rewards.length === 0) {
+      connection.release();
+      return res.status(404).json({ message: 'Reward not found' });
+    }
+
+    connection.release();
+    return res.status(200).json({ reward: rewards[0] });
+  } catch (error) {
+    console.error('Get reward error:', error);
+    return res.status(500).json({ message: 'Server error', error: error.message });
+  }
+};
+
+exports.getUserRewards = async (req, res) => {
+  try {
+    const { userId } = req.params;
+    const connection = await db.getConnection();
+
+    const [userRewards] = await connection.query(
+      `SELECT ur.*, r.title, r.coins_required, r.image_url FROM user_rewards ur 
+       JOIN rewards r ON ur.reward_id = r.id 
+       WHERE ur.user_id = ? 
+       ORDER BY ur.created_at DESC`,
+      [userId]
+    );
+
+    connection.release();
+    return res.status(200).json({ rewards: userRewards });
+  } catch (error) {
+    console.error('Get user rewards error:', error);
+    return res.status(500).json({ message: 'Server error', error: error.message });
+  }
+};
+
+exports.redeemReward = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const userId = req.user.id;
+
+    const connection = await db.getConnection();
+
+    // Get reward
+    const [rewards] = await connection.query('SELECT * FROM rewards WHERE id = ?', [id]);
+
+    if (rewards.length === 0) {
+      connection.release();
+      return res.status(404).json({ message: 'Reward not found' });
+    }
+
+    const reward = rewards[0];
+
+    // Check user coins
+    const [user] = await connection.query('SELECT coins FROM users WHERE id = ?', [userId]);
+
+    if (user.length === 0 || user[0].coins < reward.coins_required) {
+      connection.release();
+      return res.status(400).json({ message: 'Insufficient coins' });
+    }
+
+    // Deduct coins
+    await connection.query(
+      'UPDATE users SET coins = coins - ? WHERE id = ?',
+      [reward.coins_required, userId]
+    );
+
+    // Record transaction
+    await connection.query(
+      'INSERT INTO coin_transactions (user_id, amount, transaction_type, description) VALUES (?, ?, ?, ?)',
+      [userId, -reward.coins_required, 'debit', `Reward redemption: ${reward.title}`]
+    );
+
+    // Add to user rewards
+    const [result] = await connection.query(
+      'INSERT INTO user_rewards (user_id, reward_id, redeemed, redeemed_at) VALUES (?, ?, 1, NOW())',
+      [userId, id]
+    );
+
+    connection.release();
+
+    return res.status(201).json({
+      message: 'Reward redeemed successfully',
+      userRewardId: result.insertId
+    });
+  } catch (error) {
+    console.error('Redeem reward error:', error);
+    return res.status(500).json({ message: 'Server error', error: error.message });
+  }
+};
+
+exports.createReward = async (req, res) => {
+  try {
+    const { title, description, coins_required, image_url, discount_percent, product_id } = req.body;
+    const adminId = req.admin.id;
+
+    if (!title || coins_required === undefined || coins_required === null) {
+      return res.status(400).json({ message: 'Title and coins_required are required' });
+    }
+
+    const connection = await db.getConnection();
+
+    const [result] = await connection.query(
+      'INSERT INTO rewards (title, description, coins_required, image_url, discount_percent, product_id, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [title, description, coins_required, image_url, discount_percent, product_id || null, adminId]
+    );
+
+    connection.release();
+    return res.status(201).json({ message: 'Reward created successfully', rewardId: result.insertId });
+  } catch (error) {
+    console.error('Create reward error:', error);
+    return res.status(500).json({ message: 'Server error', error: error.message });
+  }
+};
+
+exports.updateReward = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { title, description, coins_required, image_url, discount_percent, product_id } = req.body;
+
+    const connection = await db.getConnection();
+
+    await connection.query(
+      'UPDATE rewards SET title = ?, description = ?, coins_required = ?, image_url = ?, discount_percent = ?, product_id = ? WHERE id = ?',
+      [title, description, coins_required, image_url, discount_percent, product_id || null, id]
+    );
+
+    connection.release();
+    return res.status(200).json({ message: 'Reward updated successfully' });
+  } catch (error) {
+    console.error('Update reward error:', error);
+    return res.status(500).json({ message: 'Server error', error: error.message });
+  }
+};
+
+exports.deleteReward = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const connection = await db.getConnection();
+
+    await connection.query('DELETE FROM rewards WHERE id = ?', [id]);
+
+    connection.release();
+    return res.status(200).json({ message: 'Reward deleted successfully' });
+  } catch (error) {
+    console.error('Delete reward error:', error);
+    return res.status(500).json({ message: 'Server error', error: error.message });
+  }
+};

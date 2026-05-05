@@ -1,0 +1,11 @@
+include: package:flutter_lints/flutter.yaml
+
+# Override specific analyzer/lint severities to reduce noisy info-level issues
+analyzer:
+  errors:
+    deprecated_member_use: ignore
+    deprecated_member_use_from_same_package: ignore
+    prefer_const_constructors: ignore
+    prefer_const_declarations: ignore
+    unnecessary_to_list_in_spreads: ignore
+    use_super_parameters: ignore

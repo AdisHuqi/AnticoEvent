@@ -1,0 +1,49 @@
+# Flutter / Dart
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+build/
+
+# Android / Gradle generated files
+android/.gradle/
+android/app/build/
+android/build/
+*.dex
+*.class
+*.apk
+*.aab
+
+# Web / Flutter generated output
+web/.dart_tool/
+
+# Backend / Node
+backend/node_modules/
+backend/.env
+backend/.env.local
+backend/.env.*.local
+backend/dist/
+backend/build/
+
+# IDE and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Logs and temporary files
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.tmp
+*.temp
+
+# Word lock files
+~$*.docx
+
+# Python cache from local scripts
+__pycache__/
+*.pyc
