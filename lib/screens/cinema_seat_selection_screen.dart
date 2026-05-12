@@ -250,6 +250,7 @@ class _CinemaSeatSelectionScreenState extends State<CinemaSeatSelectionScreen> {
 
     final rewardsFuture = _authService.getUserRewards();
     Reward? selectedReward;
+    String paymentMethod = 'card';
     bool isSubmitting = false;
 
     await showModalBottomSheet<void>(
@@ -296,6 +297,7 @@ class _CinemaSeatSelectionScreenState extends State<CinemaSeatSelectionScreen> {
               Navigator.pop(sheetContext);
               await _completeBooking(
                 totalPrice: totalPrice,
+                paymentMethod: paymentMethod,
                 rewardLabel: appliedLabel,
                 onRewardConsumed: lockedReward
                     ? widget.onRewardConsumed
@@ -492,6 +494,16 @@ class _CinemaSeatSelectionScreenState extends State<CinemaSeatSelectionScreen> {
                           },
                         ),
                       const SizedBox(height: 16),
+                      TicketPaymentSection(
+                        paymentMethod: paymentMethod,
+                        enabled: !isSubmitting,
+                        onChanged: (value) {
+                          setModalState(() {
+                            paymentMethod = value;
+                          });
+                        },
+                      ),
+                      const SizedBox(height: 16),
                       Container(
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
@@ -543,7 +555,7 @@ class _CinemaSeatSelectionScreenState extends State<CinemaSeatSelectionScreen> {
                             ),
                           ),
                           child: const Text(
-                            'Confirm Booking',
+                            'Pay and Confirm Booking',
                             style: TextStyle(
                               color: AppColors.white,
                               fontWeight: FontWeight.bold,
@@ -564,6 +576,7 @@ class _CinemaSeatSelectionScreenState extends State<CinemaSeatSelectionScreen> {
 
   Future<void> _completeBooking({
     required double totalPrice,
+    required String paymentMethod,
     String? rewardLabel,
     Future<void> Function()? onRewardConsumed,
   }) async {
@@ -597,15 +610,13 @@ class _CinemaSeatSelectionScreenState extends State<CinemaSeatSelectionScreen> {
         if (!mounted) return;
         widget.onSeatsSelected(_selectedSeats);
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              (rewardLabel ?? '').trim().isEmpty
-                  ? 'Booking confirmed'
-                  : 'Booking confirmed with $rewardLabel',
-            ),
-            duration: Duration(seconds: 2),
-            backgroundColor: AppColors.primaryOrange,
+        await showDialog<void>(
+          context: context,
+          barrierDismissible: false,
+          builder: (_) => TicketPaymentSuccessDialog(
+            title: widget.event.title,
+            amount: CurrencyFormatter.formatEur2Decimals(totalPrice),
+            paymentMethod: paymentMethod,
           ),
         );
         if (!mounted) return;

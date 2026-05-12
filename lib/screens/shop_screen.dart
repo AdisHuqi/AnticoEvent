@@ -1736,7 +1736,7 @@ class _ShopScreenState extends State<ShopScreen> {
                     gridDelegate:
                         const SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount: 2,
-                      childAspectRatio: 0.73,
+                      mainAxisExtent: 270,
                       crossAxisSpacing: 12,
                       mainAxisSpacing: 12,
                     ),
@@ -2058,6 +2058,8 @@ class _ShopScreenState extends State<ShopScreen> {
                         color: AppColors.textMuted,
                         fontSize: 10,
                       ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
 
                     const Spacer(),
@@ -2095,7 +2097,7 @@ class _ShopScreenState extends State<ShopScreen> {
                     // View product button
                     SizedBox(
                       width: double.infinity,
-                      height: 40,
+                      height: 36,
                       child: ElevatedButton(
                         onPressed: () {
                           Navigator.push(

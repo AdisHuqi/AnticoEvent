@@ -8,6 +8,7 @@ class Reward {
   final DateTime? expiresAt;
   final RewardOrigin origin;
   final String? productId;
+  final String? catalogRewardId;
 
   Reward({
     required this.id,
@@ -18,6 +19,7 @@ class Reward {
     this.expiresAt,
     this.origin = RewardOrigin.unknown,
     this.productId,
+    this.catalogRewardId,
   });
 
   /// Create Reward from JSON response
@@ -37,6 +39,9 @@ class Reward {
           : null,
       origin: _parseRewardOrigin(json['origin']),
       productId: json['product_id']?.toString(),
+      catalogRewardId:
+          (json['catalog_reward_id'] ?? json['reward_id'] ?? json['rewardId'])
+              ?.toString(),
     );
   }
 
@@ -84,6 +89,7 @@ class Reward {
     DateTime? expiresAt,
     RewardOrigin? origin,
     String? productId,
+    String? catalogRewardId,
   }) {
     return Reward(
       id: id ?? this.id,
@@ -94,6 +100,7 @@ class Reward {
       expiresAt: expiresAt ?? this.expiresAt,
       origin: origin ?? this.origin,
       productId: productId ?? this.productId,
+      catalogRewardId: catalogRewardId ?? this.catalogRewardId,
     );
   }
 }

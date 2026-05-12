@@ -875,6 +875,7 @@ class AuthServiceBackend {
                         : null,
                     origin: RewardOrigin.wheel,
                     productId: r['product_id']?.toString(),
+                    catalogRewardId: r['reward_id']?.toString(),
                   ))
               .toList();
           allRewards.addAll(wheelRewards);
@@ -912,6 +913,10 @@ class AuthServiceBackend {
                       : null,
                   origin: RewardOrigin.shop,
                   productId: r['product_id']?.toString(),
+                  catalogRewardId: (r['catalog_reward_id'] ??
+                          r['reward_id'] ??
+                          r['rewardId'])
+                      ?.toString(),
                 ))
             .toList();
         allRewards.addAll(shopRewards);

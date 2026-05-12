@@ -104,6 +104,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return 'Sections: ${sections.join(', ')}';
   }
 
+  String _formatBookingMadeAt(DateTime dateTime) {
+    final hour = dateTime.hour.toString().padLeft(2, '0');
+    final minute = dateTime.minute.toString().padLeft(2, '0');
+    return '${dateTime.day}/${dateTime.month}/${dateTime.year} at $hour:$minute';
+  }
+
   String _formatEventDateTime(DateTime dateTime) {
     return '${dateTime.day}/${dateTime.month}/${dateTime.year} • ${dateTime.hour.toString().padLeft(2, '0')}:${dateTime.minute.toString().padLeft(2, '0')}';
   }
@@ -830,6 +836,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             style: TextStyle(
                               color: AppColors.textSecondary,
                               fontSize: 12,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            'Booked on ${_formatBookingMadeAt(booking.bookedAt)}',
+                            style: TextStyle(
+                              color: AppColors.textSecondary,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w500,
                             ),
                           ),
                           if (event != null) ...[

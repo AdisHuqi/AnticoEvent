@@ -12,24 +12,29 @@ import 'theme/app_theme.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  
+
   // Initialize CoinProvider before running the app
   final coinProvider = CoinProvider();
   await coinProvider.initialize();
-  
-  runApp(const AnticoEventApp());
+
+  runApp(AnticoEventApp(coinProvider: coinProvider));
 }
 
 /// Main AnticoEvent Application
 /// A gamified event reservation and merchandise platform with Wheel of Fortune
 class AnticoEventApp extends StatelessWidget {
-  const AnticoEventApp({super.key});
+  final CoinProvider coinProvider;
+
+  const AnticoEventApp({
+    super.key,
+    required this.coinProvider,
+  });
 
   @override
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
-        ChangeNotifierProvider(create: (_) => CoinProvider()),
+        ChangeNotifierProvider.value(value: coinProvider),
         ChangeNotifierProvider(create: (_) => CartProvider()),
         ChangeNotifierProvider(create: (_) => CurrencyProvider()),
       ],
@@ -39,11 +44,11 @@ class AnticoEventApp extends StatelessWidget {
         debugShowCheckedModeBanner: false,
         home: _getInitialScreen(),
         routes: {
-        '/login': (context) => const LoginScreen(),
-        '/register': (context) => const RegisterScreen(),
-        '/home': (context) => const HomeScreen(),
-        '/admin': (context) => const AdminHomeScreen(),
-      },
+          '/login': (context) => const LoginScreen(),
+          '/register': (context) => const RegisterScreen(),
+          '/home': (context) => const HomeScreen(),
+          '/admin': (context) => const AdminHomeScreen(),
+        },
       ),
     );
   }

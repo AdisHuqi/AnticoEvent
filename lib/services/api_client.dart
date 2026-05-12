@@ -8,8 +8,15 @@ class ApiClient {
   static String? _authToken;
 
   static String _resolveBaseUrl() {
+    const configuredBaseUrl = String.fromEnvironment('API_BASE_URL');
+    if (configuredBaseUrl.isNotEmpty) {
+      return configuredBaseUrl;
+    }
+
     if (kIsWeb) {
-      return 'http://127.0.0.1:5000/api';
+      final appHost = Uri.base.host;
+      final apiHost = appHost.isEmpty ? '127.0.0.1' : appHost;
+      return 'http://$apiHost:5000/api';
     }
 
     if (defaultTargetPlatform == TargetPlatform.android) {

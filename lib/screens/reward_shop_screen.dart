@@ -204,7 +204,14 @@ class _RewardShopScreenState extends State<RewardShopScreen> {
         setState(() {
           _inventoryRewards = filtered;
           _inventoryLoading = false;
-          _redeemedRewardIds.addAll(filtered.map((r) => r.id));
+          _redeemedRewardIds.addAll(
+            filtered.expand(
+              (r) => [
+                r.id,
+                if (r.catalogRewardId != null) r.catalogRewardId!,
+              ],
+            ),
+          );
         });
       }
     } catch (e) {
@@ -389,13 +396,13 @@ class _RewardShopScreenState extends State<RewardShopScreen> {
         }
 
         if (mounted) {
-          // Refresh the rewards list to show updated redeemed status
           await _loadRewards();
           await _loadInventory();
+          if (!mounted) return;
 
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('🎉 Redeemed ${reward.name}!'),
+              content: Text('Redeemed ${reward.name}!'),
               backgroundColor: AppColors.primaryOrange,
               duration: const Duration(seconds: 2),
             ),
@@ -1044,6 +1051,10 @@ class _RewardShopScreenState extends State<RewardShopScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final visibleRewards = _availableRewards
+        .where((reward) => !_redeemedRewardIds.contains(reward.id))
+        .toList();
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Reward Shop'),
@@ -1149,7 +1160,7 @@ class _RewardShopScreenState extends State<RewardShopScreen> {
                       ),
                     ),
                     const SizedBox(height: 12),
-                    if (_availableRewards.isEmpty)
+                    if (visibleRewards.isEmpty)
                       Expanded(
                         child: Center(
                           child: Text(
@@ -1173,9 +1184,9 @@ class _RewardShopScreenState extends State<RewardShopScreen> {
                             crossAxisSpacing: 12,
                             mainAxisSpacing: 12,
                           ),
-                          itemCount: _availableRewards.length,
+                          itemCount: visibleRewards.length,
                           itemBuilder: (context, index) {
-                            final reward = _availableRewards[index];
+                            final reward = visibleRewards[index];
                             return Consumer<CoinProvider>(
                               builder: (context, coinProvider, _) {
                                 final canRedeem = coinProvider.totalCoins >=
