@@ -1,4 +1,5 @@
 const mysql = require('mysql2/promise');
+const bcrypt = require('bcryptjs');
 require('dotenv').config();
 
 function buildSportsSectionBlueprints(pricePerSeat) {
@@ -112,10 +113,19 @@ async function seedDatabase() {
 
     // Insert Admin User
     console.log('Seeding admin user...');
-    const adminPassword = 'admin123';
+    if (!process.env.ADMIN_EMAIL || !process.env.ADMIN_PASSWORD) {
+      throw new Error('ADMIN_EMAIL and ADMIN_PASSWORD must be set in backend/.env before seeding admin data.');
+    }
+    const adminPassword = await bcrypt.hash(process.env.ADMIN_PASSWORD, 10);
     await connection.query(
       'INSERT INTO admins (username, email, password, full_name, role) VALUES (?, ?, ?, ?, ?)',
-      ['admin', 'admin@anticoplatform.com', adminPassword, 'Admin User', 'admin']
+      [
+        process.env.ADMIN_USERNAME || 'admin',
+        process.env.ADMIN_EMAIL,
+        adminPassword,
+        process.env.ADMIN_FULL_NAME || 'Admin User',
+        'admin'
+      ]
     );
     console.log('✓ Admin user created\n');
 

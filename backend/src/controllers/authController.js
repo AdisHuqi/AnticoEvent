@@ -65,6 +65,16 @@ exports.userLogin = async (req, res) => {
 
     const connection = await db.getConnection();
 
+    const [admins] = await connection.query(
+      'SELECT id FROM admins WHERE email = ? OR username = ? LIMIT 1',
+      [loginIdentifier, loginIdentifier]
+    );
+
+    if (admins.length > 0) {
+      connection.release();
+      return res.status(401).json({ message: 'Invalid email or password' });
+    }
+
     const [users] = await connection.query(
       `SELECT id, username, email, password, full_name, phone, profile_picture, coins,
               active_discount_percent, discount_expires_at, created_at, is_guest
@@ -188,6 +198,13 @@ exports.guestLogin = async (req, res) => {
 // Admin Signup
 exports.adminSignup = async (req, res) => {
   try {
+    const setupToken = process.env.ADMIN_SIGNUP_TOKEN;
+    const providedToken = req.header('X-Admin-Setup-Token');
+
+    if (!setupToken || providedToken !== setupToken) {
+      return res.status(404).json({ message: 'Route not found' });
+    }
+
     const { username, email, password, full_name } = req.body;
 
     if (!username || !email || !password) {

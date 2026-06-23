@@ -5,6 +5,7 @@ import 'package:anticoplatform/models/reward.dart';
 import 'package:anticoplatform/models/event.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'api_client.dart';
+import 'payment_service_backend.dart';
 import 'reward_service_backend.dart';
 
 /// Authentication Service - Connects to backend
@@ -707,6 +708,54 @@ class AuthServiceBackend {
     } catch (e) {
       throw Exception('Booking failed: $e');
     }
+  }
+
+  Future<void> startStripeTicketCheckout({
+    required String eventId,
+    required String eventTitle,
+    required int ticketCount,
+    required double totalPrice,
+    List<SeatSelection>? selectedSeats,
+  }) async {
+    if (_currentUser == null || isGuest) {
+      throw Exception(guestRestrictionMessage);
+    }
+
+    final alreadyBooked = await getTicketsBookedForEvent(eventId);
+    if (alreadyBooked + ticketCount > 5) {
+      throw Exception('You can book a maximum of 5 tickets per event');
+    }
+
+    List<int> seatIds = [];
+    if (selectedSeats != null && selectedSeats.isNotEmpty) {
+      seatIds = await _mapSelectedSeatsToBackendSeatIds(
+        eventId: eventId,
+        selectedSeats: selectedSeats,
+      );
+    }
+
+    if (seatIds.length < ticketCount) {
+      final fallbackIds = _buildFallbackSeatIds(
+        ticketCount - seatIds.length,
+        avoid: seatIds.toSet(),
+      );
+      seatIds = [...seatIds, ...fallbackIds];
+    }
+
+    if (seatIds.length > ticketCount) {
+      seatIds = seatIds.take(ticketCount).toList();
+    }
+
+    await PaymentServiceBackend.startStripeCheckout(
+      type: 'event',
+      title: eventTitle,
+      amount: totalPrice,
+      reservation: {
+        'event_id': eventId,
+        'seat_ids': seatIds,
+        'total_price': totalPrice,
+      },
+    );
   }
 
   /// Get all bookings for current user

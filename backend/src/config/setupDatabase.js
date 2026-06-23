@@ -436,7 +436,7 @@ async function setupDatabase() {
         id INT PRIMARY KEY AUTO_INCREMENT,
         user_id INT NOT NULL,
         payment_method VARCHAR(50) NOT NULL,
-        status VARCHAR(50) DEFAULT 'pending',
+        status VARCHAR(50) DEFAULT 'processing',
         shipping_method VARCHAR(100),
         shipping_country VARCHAR(100),
         subtotal_amount DECIMAL(10, 2) NOT NULL DEFAULT 0,
@@ -465,6 +465,22 @@ async function setupDatabase() {
       )
     `);
     console.log('Product Order Items table created');
+
+    await connection.query(`
+      CREATE TABLE IF NOT EXISTS stripe_checkout_sessions (
+        id INT PRIMARY KEY AUTO_INCREMENT,
+        stripe_session_id VARCHAR(255) NULL UNIQUE,
+        user_id INT NOT NULL,
+        checkout_type VARCHAR(30) NOT NULL,
+        payload JSON NOT NULL,
+        status VARCHAR(30) NOT NULL DEFAULT 'created',
+        related_id INT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+      )
+    `);
+    console.log('Stripe Checkout Sessions table created');
 
     await connection.end();
     console.log('\n✓ Database setup completed successfully!');

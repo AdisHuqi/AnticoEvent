@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AnticoEvent Thesis Presentation</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="deck" aria-label="AnticoEvent thesis presentation">
+      <section class="slide title-slide" data-title="Title">
+        <div class="title-copy">
+          <p class="kicker">Diploma thesis presentation</p>
+          <h1>AnticoEvent</h1>
+          <p class="subtitle">A gamified event reservation and merchandise platform</p>
+          <div class="meta-grid">
+            <span>Student: Adis Huqi</span>
+            <span>Platform: Flutter, Node.js, Express, MySQL</span>
+            <span>Format: 18 slides, about 1 minute per slide</span>
+          </div>
+        </div>
+        <figure class="hero-phone">
+          <img src="../assets/images/antico_event_logo.png" alt="AnticoEvent logo" />
+        </figure>
+      </section>
+
+      <section class="slide split-slide" data-title="Title meaning">
+        <div>
+          <p class="kicker">1. Explain the title</p>
+          <h2>What AnticoEvent Means</h2>
+          <p>
+            The title combines a memorable brand identity with the main product area:
+            events, reservations, rewards, and related merchandise.
+          </p>
+        </div>
+        <div class="meaning-board">
+          <div>
+            <strong>Antico</strong>
+            <span>Brand identity, easy to remember, suitable for a public platform.</span>
+          </div>
+          <div>
+            <strong>Event</strong>
+            <span>Core purpose: discover, reserve, manage, and enjoy events.</span>
+          </div>
+          <div>
+            <strong>Platform</strong>
+            <span>Connects users, admins, tickets, rewards, products, and feedback.</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="slide agenda-slide" data-title="Agenda">
+        <p class="kicker">2. Agenda</p>
+        <h2>Presentation Roadmap</h2>
+        <div class="agenda-grid">
+          <span>Title and scope</span>
+          <span>Problem</span>
+          <span>Solution</span>
+          <span>Architecture</span>
+          <span>Main features</span>
+          <span>Findings</span>
+          <span>Discussion</span>
+          <span>Conclusion</span>
+        </div>
+      </section>
+
+      <section class="slide visual-problem" data-title="Problem">
+        <div>
+          <p class="kicker">3. State the problem</p>
+          <h2>Event Platforms Often Feel Fragmented</h2>
+        </div>
+        <div class="problem-table">
+          <div class="table-head">Issue</div>
+          <div class="table-head">Impact</div>
+          <div>Separate tools for tickets, products, rewards, and support</div>
+          <div>Users lose time moving between systems</div>
+          <div>Static booking flow with limited engagement</div>
+          <div>Lower motivation to return after one purchase</div>
+          <div>Manual admin work for events, reservations, and products</div>
+          <div>Higher risk of errors and slower updates</div>
+          <div>Limited visibility into user activity</div>
+          <div>Harder to improve the service with evidence</div>
+        </div>
+      </section>
+
+      <section class="slide" data-title="Stakeholders">
+        <p class="kicker">Problem context</p>
+        <h2>Who the System Serves</h2>
+        <div class="stakeholder-grid">
+          <article>
+            <h3>Guests</h3>
+            <p>Explore the platform before creating an account.</p>
+            <img src="../screenshots/GuestLanding.png" alt="Guest landing screen" />
+          </article>
+          <article>
+            <h3>Registered users</h3>
+            <p>Book events, shop products, collect rewards, and track orders.</p>
+            <img src="../screenshots/UserProfile.png" alt="User profile screen" />
+          </article>
+          <article>
+            <h3>Administrators</h3>
+            <p>Manage events, products, users, reservations, rewards, and reviews.</p>
+            <img src="../screenshots/AdminPage.png" alt="Admin dashboard screen" />
+          </article>
+        </div>
+      </section>
+
+      <section class="slide solution-slide" data-title="Solution">
+        <div>
+          <p class="kicker">4. Introduce the solution</p>
+          <h2>One Platform for the Full Event Experience</h2>
+          <p>
+            AnticoEvent brings together discovery, booking, shopping, rewards,
+            auctions, reviews, notifications, and administration.
+          </p>
+        </div>
+        <div class="image-strip">
+          <img src="../screenshots/LoginPage.png" alt="Login screen" />
+          <img src="../screenshots/RewardsPage.png" alt="Rewards page" />
+          <img src="../screenshots/ProductDetail.png" alt="Product detail page" />
+          <img src="../screenshots/CinemaSeatSelection.png" alt="Cinema seat selection" />
+        </div>
+      </section>
+
+      <section class="slide" data-title="Scope">
+        <p class="kicker">Solution scope</p>
+        <h2>Main Functional Modules</h2>
+        <div class="module-table">
+          <div class="table-head">Module</div>
+          <div class="table-head">Purpose</div>
+          <div>Authentication</div>
+          <div>Login, register, guest mode, role separation</div>
+          <div>Events and reservations</div>
+          <div>Browse events, choose seats, book tickets</div>
+          <div>Merchandise and cart</div>
+          <div>View products, add to cart, checkout flow</div>
+          <div>Rewards and coins</div>
+          <div>Daily wheel, collected rewards, redemption</div>
+          <div>Admin panel</div>
+          <div>CRUD management for the platform data</div>
+        </div>
+      </section>
+
+      <section class="slide journey-slide" data-title="User journey">
+        <p class="kicker">User flow</p>
+        <h2>Typical User Journey</h2>
+        <div class="journey">
+          <figure>
+            <img src="../assets/images/Word%20doc/UI/guest%20landing%20page.png" alt="Guest landing page" />
+            <figcaption>Explore</figcaption>
+          </figure>
+          <figure>
+            <img src="../assets/images/Word%20doc/UI/event%20page.png" alt="Event page" />
+            <figcaption>Choose event</figcaption>
+          </figure>
+          <figure>
+            <img src="../assets/images/Word%20doc/UI/cinema%20seat%20seletion.png" alt="Cinema seat selection page" />
+            <figcaption>Select seats</figcaption>
+          </figure>
+          <figure>
+            <img src="../assets/images/Word%20doc/UI/profile%20with%20orders%20.png" alt="Profile with orders page" />
+            <figcaption>Track order</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section class="slide architecture-slide" data-title="Architecture">
+        <p class="kicker">Technical solution</p>
+        <h2>System Architecture</h2>
+        <div class="architecture">
+          <div>
+            <strong>Flutter app</strong>
+            <span>Screens, widgets, Provider state, HTTP services</span>
+          </div>
+          <div>
+            <strong>REST API</strong>
+            <span>Node.js and Express routes with controllers</span>
+          </div>
+          <div>
+            <strong>Database</strong>
+            <span>MySQL tables for users, events, bookings, products, rewards</span>
+          </div>
+        </div>
+        <div class="tech-row">
+          <span>Dart</span>
+          <span>Flutter</span>
+          <span>Provider</span>
+          <span>Node.js</span>
+          <span>Express</span>
+          <span>JWT</span>
+          <span>MySQL</span>
+        </div>
+      </section>
+
+      <section class="slide" data-title="Data model">
+        <p class="kicker">Technical solution</p>
+        <h2>Core Data Model</h2>
+        <div class="data-grid">
+          <div>Users</div>
+          <div>Events</div>
+          <div>Reservations</div>
+          <div>Products</div>
+          <div>Orders</div>
+          <div>Auctions</div>
+          <div>Reviews</div>
+          <div>Rewards</div>
+          <div>Wheel spins</div>
+          <div>Coin transactions</div>
+        </div>
+        <p class="small-note">The database supports both customer activity and administrator management.</p>
+      </section>
+
+      <section class="slide image-focus" data-title="Authentication">
+        <div>
+          <p class="kicker">Feature support</p>
+          <h2>Authentication and Access Control</h2>
+          <ul>
+            <li>User login and registration</li>
+            <li>Guest access with clear limits</li>
+            <li>JWT-secured backend routes</li>
+            <li>Separate admin access</li>
+          </ul>
+        </div>
+        <div class="paired-images">
+          <img src="../screenshots/LoginPage.png" alt="Login page" />
+          <img src="../screenshots/RegisterPage.png" alt="Register page" />
+        </div>
+      </section>
+
+      <section class="slide image-focus" data-title="Reservation">
+        <div>
+          <p class="kicker">Feature support</p>
+          <h2>Event Reservation and Seat Selection</h2>
+          <ul>
+            <li>Browse events and open details</li>
+            <li>Choose cinema or stadium seats</li>
+            <li>Limit tickets per event</li>
+            <li>Store booking history in the profile</li>
+          </ul>
+        </div>
+        <div class="paired-images wide">
+          <img src="../screenshots/CinemaSeatSelection.png" alt="Cinema seat selection" />
+          <img src="../assets/images/Word%20doc/UI/stadium%20seat%20picking.png" alt="Stadium seat selection" />
+        </div>
+      </section>
+
+      <section class="slide image-focus" data-title="Rewards">
+        <div>
+          <p class="kicker">Feature support</p>
+          <h2>Rewards Make the Platform More Engaging</h2>
+          <ul>
+            <li>Daily wheel spin</li>
+            <li>Coins and reward collection</li>
+            <li>Discounts, vouchers, tickets, VIP passes</li>
+            <li>Expiration and redemption tracking</li>
+          </ul>
+        </div>
+        <div class="paired-images">
+          <img src="../screenshots/RewardsPage.png" alt="Rewards page" />
+          <img src="../assets/images/Word%20doc/UI/wheel%20page.png" alt="Wheel page" />
+        </div>
+      </section>
+
+      <section class="slide shop-slide" data-title="Commerce">
+        <p class="kicker">Feature support</p>
+        <h2>Commerce, Auctions, Reviews, and Support</h2>
+        <div class="commerce-grid">
+          <figure>
+            <img src="../assets/images/Word%20doc/UI/anticoshop.png" alt="Antico shop page" />
+            <figcaption>Merchandise shop</figcaption>
+          </figure>
+          <figure>
+            <img src="../assets/images/Word%20doc/UI/bidding%20products.png" alt="Bidding products page" />
+            <figcaption>Auctions</figcaption>
+          </figure>
+          <figure>
+            <img src="../assets/images/Word%20doc/UI/how%20reviews%20work.png" alt="Reviews page" />
+            <figcaption>Reviews</figcaption>
+          </figure>
+          <figure>
+            <img src="../assets/images/Word%20doc/UI/open%20ticket%20for%20products%20if%20any%20issue.png" alt="Support ticket page" />
+            <figcaption>Support tickets</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section class="slide admin-slide" data-title="Admin">
+        <div>
+          <p class="kicker">Feature support</p>
+          <h2>Admin Panel for Operational Control</h2>
+          <p>
+            Admin screens reduce manual work by centralizing content and platform
+            management.
+          </p>
+        </div>
+        <div class="admin-grid">
+          <img src="../assets/images/Word%20doc/UI/admin%20dashboard.png" alt="Admin dashboard" />
+          <img src="../assets/images/Word%20doc/UI/manageevents.png" alt="Manage events" />
+          <img src="../assets/images/Word%20doc/UI/manageproducts.png" alt="Manage products" />
+        </div>
+      </section>
+
+      <section class="slide findings-slide" data-title="Findings">
+        <p class="kicker">5. Support the solution using findings</p>
+        <h2>Implementation Findings</h2>
+        <div class="findings">
+          <div>
+            <strong>Integrated flow</strong>
+            <span>Events, products, rewards, and profiles work inside one app.</span>
+          </div>
+          <div>
+            <strong>Reusable architecture</strong>
+            <span>Models, services, providers, screens, and controllers are separated.</span>
+          </div>
+          <div>
+            <strong>Backend ready</strong>
+            <span>REST endpoints support authentication, events, products, auctions, reviews, rewards, and users.</span>
+          </div>
+          <div>
+            <strong>Admin support</strong>
+            <span>Management pages allow platform data to be maintained through the app.</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="slide discussion-slide" data-title="Discussion">
+        <p class="kicker">6. Discuss the solution</p>
+        <h2>Strengths, Limits, and Next Steps</h2>
+        <div class="discussion-table">
+          <div class="table-head">Strengths</div>
+          <div class="table-head">Current limits</div>
+          <div class="table-head">Future work</div>
+          <div>Clear modular code structure</div>
+          <div>Payment and notifications can be expanded</div>
+          <div>Production payment gateway</div>
+          <div>Gamification increases return motivation</div>
+          <div>Needs stronger analytics for real users</div>
+          <div>Push notifications and dashboards</div>
+          <div>Admin tooling supports operations</div>
+          <div>Security hardening needed before deployment</div>
+          <div>Rate limiting, email verification, audits</div>
+        </div>
+      </section>
+
+      <section class="slide conclusion-slide" data-title="Conclusion">
+        <div>
+          <p class="kicker">7. Conclusion in a nutshell</p>
+          <h2>AnticoEvent Solves the Main Workflow in One Place</h2>
+          <p>
+            The project demonstrates a complete event platform: users can discover,
+            reserve, buy, earn rewards, and manage activity, while admins control
+            the platform through dedicated tools.
+          </p>
+        </div>
+        <div class="closing-points">
+          <span>Unified experience</span>
+          <span>Gamified engagement</span>
+          <span>Scalable architecture</span>
+          <span>Questions?</span>
+        </div>
+      </section>
+    </main>
+
+    <nav class="deck-controls" aria-label="Slide navigation">
+      <button id="prev" type="button">Previous</button>
+      <span id="counter">1 / 18</span>
+      <button id="next" type="button">Next</button>
+    </nav>
+
+    <script src="script.js"></script>
+  </body>
+</html>

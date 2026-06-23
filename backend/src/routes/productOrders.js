@@ -5,6 +5,8 @@ const { verifyToken, verifyAdminToken, verifyNonGuest } = require('../middleware
 
 router.get('/issues/admin', verifyAdminToken, productOrderController.getAllIssueTickets);
 router.post('/issues/:id/respond', verifyAdminToken, productOrderController.respondToIssueTicket);
+router.get('/admin', verifyAdminToken, productOrderController.getAllProductOrdersAdmin);
+router.patch('/admin/:id/status', verifyAdminToken, productOrderController.updateProductOrderStatusAdmin);
 router.get('/mine', verifyToken, verifyNonGuest, productOrderController.getMyProductOrders);
 router.post('/', verifyToken, verifyNonGuest, productOrderController.createProductOrder);
 router.post('/:id/confirm-received', verifyToken, verifyNonGuest, productOrderController.confirmProductOrderReceived);

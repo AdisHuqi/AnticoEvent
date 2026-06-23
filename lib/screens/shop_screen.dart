@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../models/product.dart';
 import '../models/auction.dart';
 import '../models/reward.dart';
@@ -16,6 +18,7 @@ import '../theme/app_colors.dart';
 import '../widgets/app_image.dart';
 import '../utils/currency_formatter.dart';
 import '../utils/guest_action_guard.dart';
+import '../utils/payment_input_formatters.dart';
 
 /// ShopScreen - AnticoShop merchandise store
 /// Users can browse products and manage a shopping cart
@@ -24,6 +27,36 @@ class ShopScreen extends StatefulWidget {
 
   @override
   State<ShopScreen> createState() => _ShopScreenState();
+}
+
+class _CheckoutContactInfo {
+  final String name;
+  final String username;
+  final String address;
+  final String country;
+  final String city;
+  final String phone;
+  final String zipCode;
+
+  const _CheckoutContactInfo({
+    required this.name,
+    required this.username,
+    required this.address,
+    required this.country,
+    required this.city,
+    required this.phone,
+    required this.zipCode,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'name': name,
+        'username': username,
+        'address': address,
+        'country': country,
+        'city': city,
+        'phone': phone,
+        'zip_code': zipCode,
+      };
 }
 
 class _ShopScreenState extends State<ShopScreen> {
@@ -35,18 +68,46 @@ class _ShopScreenState extends State<ShopScreen> {
   bool _isLoading = true;
   final List<String> _checkoutShippingMethods = const [
     'Standard (5-7 days)',
-    'Express (2-3 days)',
+    'Express (2-3 days) +20.00',
   ];
-  final List<String> _checkoutCountries = const [
-    'Albania',
-    'Kosovo',
-    'North Macedonia',
-    'Montenegro',
-    'Italy',
-    'Germany',
-    'United Kingdom',
-    'United States',
-  ];
+
+  static const double _expressShippingFee = 20.0;
+
+  double _shippingFeeFor(String shippingMethod) {
+    return shippingMethod.startsWith('Express') ? _expressShippingFee : 0.0;
+  }
+
+  Future<_CheckoutContactInfo> _loadCheckoutContactInfo() async {
+    final prefs = await SharedPreferences.getInstance();
+    return _CheckoutContactInfo(
+      name: prefs.getString('checkout_name') ?? '',
+      username: prefs.getString('checkout_username') ?? _user?.username ?? '',
+      address: prefs.getString('checkout_address') ?? '',
+      country: prefs.getString('checkout_country') ?? '',
+      city: prefs.getString('checkout_city') ?? '',
+      phone: prefs.getString('checkout_phone') ?? _user?.phone ?? '',
+      zipCode: prefs.getString('checkout_zip_code') ?? '',
+    );
+  }
+
+  Future<void> _saveCheckoutContactInfo(_CheckoutContactInfo info) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('checkout_name', info.name);
+    await prefs.setString('checkout_username', info.username);
+    await prefs.setString('checkout_address', info.address);
+    await prefs.setString('checkout_country', info.country);
+    await prefs.setString('checkout_city', info.city);
+    await prefs.setString('checkout_phone', info.phone);
+    await prefs.setString('checkout_zip_code', info.zipCode);
+  }
+
+  void _showCheckoutSnackBar(SnackBar snackBar) {
+    if (!mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(snackBar);
+    });
+  }
 
   @override
   void initState() {
@@ -216,957 +277,1212 @@ class _ShopScreenState extends State<ShopScreen> {
       return;
     }
 
+    final savedInfo = await _loadCheckoutContactInfo();
+    if (!mounted) return;
+
+    final nameController = TextEditingController(text: savedInfo.name);
+    final usernameController = TextEditingController(text: savedInfo.username);
+    final addressController = TextEditingController(text: savedInfo.address);
+    final countryController = TextEditingController(text: savedInfo.country);
+    final cityController = TextEditingController(text: savedInfo.city);
+    final phoneController = TextEditingController(text: savedInfo.phone);
+    final zipController = TextEditingController(text: savedInfo.zipCode);
+    final cardNumberController = TextEditingController();
+    final cardExpiryController = TextEditingController();
+    final cardCvcController = TextEditingController();
+
     String paymentMethod = 'card';
     String savingsMethod = _hasActiveCoupon ? 'reward' : 'none';
     String shippingMethod = _checkoutShippingMethods.first;
-    String shippingCountry = _checkoutCountries.first;
     Reward? selectedReward;
     bool isApplyingReward = false;
     bool isSubmitting = false;
     final rewardsFuture = _authService.getUserRewards();
 
-    await showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: AppColors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.only(
-          topLeft: Radius.circular(20),
-          topRight: Radius.circular(20),
+    try {
+      await showModalBottomSheet(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: AppColors.white,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.only(
+            topLeft: Radius.circular(20),
+            topRight: Radius.circular(20),
+          ),
         ),
-      ),
-      builder: (sheetContext) {
-        return StatefulBuilder(
-          builder: (context, setModalState) {
-            final subtotal = cartProvider.cartSubtotal;
-            final appliedPercent = savingsMethod == 'reward' && _hasActiveCoupon
-                ? _user!.activeDiscountPercent
-                : 0.0;
-            final discountAmount = subtotal * (appliedPercent / 100);
-            final total =
-                (subtotal - discountAmount).clamp(0.0, double.infinity);
+        builder: (sheetContext) {
+          return StatefulBuilder(
+            builder: (context, setModalState) {
+              final subtotal = cartProvider.cartSubtotal;
+              final appliedPercent =
+                  savingsMethod == 'reward' && _hasActiveCoupon
+                      ? _user!.activeDiscountPercent
+                      : 0.0;
+              final discountAmount = subtotal * (appliedPercent / 100);
+              final shippingFee = _shippingFeeFor(shippingMethod);
+              final total = (subtotal - discountAmount + shippingFee)
+                  .clamp(0.0, double.infinity);
 
-            Future<void> applySelectedReward() async {
-              if (selectedReward == null) {
-                ScaffoldMessenger.of(sheetContext).showSnackBar(
-                  const SnackBar(
-                    content: Text('Select a reward first'),
-                    backgroundColor: AppColors.error,
-                  ),
-                );
-                return;
-              }
-
-              setModalState(() {
-                isApplyingReward = true;
-              });
-
-              try {
-                await RewardServiceBackend.applyUserReward(selectedReward!.id);
-                await _refreshUser();
-                if (!mounted || !sheetContext.mounted) return;
-                setModalState(() {
-                  savingsMethod = 'reward';
-                  selectedReward = null;
-                });
-                ScaffoldMessenger.of(sheetContext).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      '${_user?.activeDiscountPercent.toStringAsFixed(0) ?? '0'}% reward applied to your account',
+              Future<void> applySelectedReward() async {
+                if (selectedReward == null) {
+                  ScaffoldMessenger.of(sheetContext).showSnackBar(
+                    const SnackBar(
+                      content: Text('Select a reward first'),
+                      backgroundColor: AppColors.error,
                     ),
-                    backgroundColor: AppColors.primaryOrange,
-                  ),
-                );
-              } catch (e) {
-                if (!sheetContext.mounted) return;
-                ScaffoldMessenger.of(sheetContext).showSnackBar(
-                  SnackBar(
-                    content: Text(e.toString()),
-                    backgroundColor: AppColors.error,
-                  ),
-                );
-              } finally {
-                if (sheetContext.mounted) {
+                  );
+                  return;
+                }
+
+                setModalState(() {
+                  isApplyingReward = true;
+                });
+
+                try {
+                  await RewardServiceBackend.applyUserReward(
+                      selectedReward!.id);
+                  await _refreshUser();
+                  if (!mounted || !sheetContext.mounted) return;
                   setModalState(() {
-                    isApplyingReward = false;
+                    savingsMethod = 'reward';
+                    selectedReward = null;
                   });
+                  ScaffoldMessenger.of(sheetContext).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        '${_user?.activeDiscountPercent.toStringAsFixed(0) ?? '0'}% reward applied to your account',
+                      ),
+                      backgroundColor: AppColors.primaryOrange,
+                    ),
+                  );
+                } catch (e) {
+                  if (!sheetContext.mounted) return;
+                  ScaffoldMessenger.of(sheetContext).showSnackBar(
+                    SnackBar(
+                      content: Text(e.toString()),
+                      backgroundColor: AppColors.error,
+                    ),
+                  );
+                } finally {
+                  if (sheetContext.mounted) {
+                    setModalState(() {
+                      isApplyingReward = false;
+                    });
+                  }
                 }
               }
-            }
 
-            Future<void> completeCheckout() async {
-              setModalState(() {
-                isSubmitting = true;
-              });
+              Future<void> completeCheckout() async {
+                final checkoutInfo = _CheckoutContactInfo(
+                  name: nameController.text.trim(),
+                  username: usernameController.text.trim(),
+                  address: addressController.text.trim(),
+                  country: countryController.text.trim(),
+                  city: cityController.text.trim(),
+                  phone: phoneController.text.trim(),
+                  zipCode: zipController.text.trim(),
+                );
+                if ([
+                  checkoutInfo.name,
+                  checkoutInfo.username,
+                  checkoutInfo.address,
+                  checkoutInfo.country,
+                  checkoutInfo.city,
+                  checkoutInfo.phone,
+                  checkoutInfo.zipCode,
+                ].any((value) => value.isEmpty)) {
+                  ScaffoldMessenger.of(sheetContext).showSnackBar(
+                    const SnackBar(
+                      content:
+                          Text('Please complete your delivery information'),
+                      backgroundColor: AppColors.error,
+                    ),
+                  );
+                  return;
+                }
+                if (!isValidCardNumber(cardNumberController.text) ||
+                    !isValidExpiryDate(cardExpiryController.text) ||
+                    !isValidCvc(cardCvcController.text)) {
+                  ScaffoldMessenger.of(sheetContext).showSnackBar(
+                    const SnackBar(
+                      content: Text('Please enter valid card details'),
+                      backgroundColor: AppColors.error,
+                    ),
+                  );
+                  return;
+                }
 
-              try {
-                await ProductOrderServiceBackend.createOrder(
-                  items: cartProvider.cartItems
+                setModalState(() {
+                  isSubmitting = true;
+                });
+
+                var resetSubmitting = true;
+                try {
+                  await _saveCheckoutContactInfo(checkoutInfo);
+                  final orderItems = cartProvider.cartItems
                       .map(
                         (item) => {
                           'product_id': item.product.id,
                           'quantity': item.quantity,
                         },
                       )
-                      .toList(),
-                  paymentMethod:
-                      paymentMethod == 'cash' ? 'cash_on_delivery' : 'card',
-                  shippingMethod: shippingMethod,
-                  shippingCountry: shippingCountry,
-                  discountPercent: appliedPercent,
-                );
-                await cartProvider.clearCart();
-                if (!mounted || !sheetContext.mounted) return;
-                Navigator.pop(sheetContext);
-                ScaffoldMessenger.of(this.context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      'Order placed with ${paymentMethod == 'card' ? 'Card' : 'Cash on Delivery'}',
+                      .toList();
+
+                  await ProductOrderServiceBackend.createOrder(
+                    items: orderItems,
+                    paymentMethod: 'card',
+                    shippingMethod: shippingMethod,
+                    shippingCountry: checkoutInfo.country,
+                    discountPercent: appliedPercent,
+                    shippingFee: shippingFee,
+                    shippingInfo: checkoutInfo.toJson(),
+                  );
+                  await cartProvider.clearCart();
+                  if (!mounted || !sheetContext.mounted) return;
+                  resetSubmitting = false;
+                  Navigator.of(sheetContext).pop();
+                  _showCheckoutSnackBar(
+                    const SnackBar(
+                      content: Text('Card payment confirmed. Order placed.'),
+                      backgroundColor: AppColors.primaryOrange,
                     ),
-                    backgroundColor: AppColors.primaryOrange,
-                  ),
-                );
-              } catch (e) {
-                if (!mounted) return;
-                ScaffoldMessenger.of(this.context).showSnackBar(
-                  SnackBar(
-                    content: Text('Checkout failed: $e'),
-                    backgroundColor: AppColors.error,
-                  ),
-                );
-              } finally {
-                if (sheetContext.mounted) {
-                  setModalState(() {
-                    isSubmitting = false;
-                  });
+                  );
+                } catch (e) {
+                  if (!mounted || !sheetContext.mounted) return;
+                  ScaffoldMessenger.of(sheetContext).showSnackBar(
+                    SnackBar(
+                      content: Text('Checkout failed: $e'),
+                      backgroundColor: AppColors.error,
+                    ),
+                  );
+                } finally {
+                  if (resetSubmitting && sheetContext.mounted) {
+                    setModalState(() {
+                      isSubmitting = false;
+                    });
+                  }
                 }
               }
-            }
 
-            return SafeArea(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                  20,
-                  20,
-                  20,
-                  20 + MediaQuery.of(context).viewInsets.bottom,
-                ),
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            'Checkout',
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleLarge
-                                ?.copyWith(
-                                  color: AppColors.textPrimary,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                          ),
-                          IconButton(
-                            onPressed: isSubmitting
-                                ? null
-                                : () => Navigator.pop(context),
-                            icon: const Icon(Icons.close),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      const Text(
-                        'Payment Method',
-                        style: TextStyle(
-                          color: AppColors.textPrimary,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      _CheckoutOptionTile(
-                        title: 'Card',
-                        subtitle: 'Pay with debit or credit card',
-                        icon: Icons.credit_card,
-                        groupValue: paymentMethod,
-                        value: 'card',
-                        onChanged: isSubmitting
-                            ? null
-                            : (value) {
-                                setModalState(() {
-                                  paymentMethod = value;
-                                });
-                              },
-                      ),
-                      _CheckoutOptionTile(
-                        title: 'Cash on Delivery',
-                        subtitle: 'Pay when the order arrives',
-                        icon: Icons.local_shipping_outlined,
-                        groupValue: paymentMethod,
-                        value: 'cash',
-                        onChanged: isSubmitting
-                            ? null
-                            : (value) {
-                                setModalState(() {
-                                  paymentMethod = value;
-                                });
-                              },
-                      ),
-                      const SizedBox(height: 18),
-                      const Text(
-                        'Savings',
-                        style: TextStyle(
-                          color: AppColors.textPrimary,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      _CheckoutOptionTile(
-                        title: 'No discount',
-                        subtitle: 'Pay full price',
-                        icon: Icons.remove_circle_outline,
-                        groupValue: savingsMethod,
-                        value: 'none',
-                        onChanged: isSubmitting
-                            ? null
-                            : (value) {
-                                setModalState(() {
-                                  savingsMethod = value;
-                                });
-                              },
-                      ),
-                      _CheckoutOptionTile(
-                        title: 'Use Reward',
-                        subtitle: _hasActiveCoupon
-                            ? 'Use or replace your active reward discount'
-                            : 'Activate one redeemed discount reward for this checkout',
-                        icon: Icons.card_giftcard,
-                        groupValue: savingsMethod,
-                        value: 'reward',
-                        onChanged: isSubmitting
-                            ? null
-                            : (value) {
-                                setModalState(() {
-                                  savingsMethod = value;
-                                });
-                              },
-                      ),
-                      if (savingsMethod == 'reward') ...[
-                        const SizedBox(height: 12),
-                        if (_hasActiveCoupon) ...[
-                          _CheckoutNotice(
-                            icon: Icons.local_offer_outlined,
-                            color: AppColors.primaryOrange,
-                            message:
-                                'Active reward: $_activeDiscountLabel. This discount will be used at checkout.',
-                          ),
-                          const SizedBox(height: 12),
-                        ],
-                        FutureBuilder<List<Reward>>(
-                          future: rewardsFuture,
-                          builder: (context, snapshot) {
-                            if (snapshot.connectionState ==
-                                ConnectionState.waiting) {
-                              return const Center(
-                                child: Padding(
-                                  padding: EdgeInsets.symmetric(vertical: 16),
-                                  child: CircularProgressIndicator(),
-                                ),
-                              );
-                            }
-
-                            if (snapshot.hasError) {
-                              return _CheckoutNotice(
-                                icon: Icons.error_outline,
-                                color: AppColors.error,
-                                message: 'Failed to load rewards',
-                              );
-                            }
-
-                            final rewards = (snapshot.data ?? const [])
-                                .where((reward) =>
-                                    reward.type == RewardType.discount &&
-                                    reward.isValid)
-                                .toList();
-
-                            if (rewards.isEmpty) {
-                              if (_hasActiveCoupon) {
-                                return const SizedBox.shrink();
-                              }
-                              return const _CheckoutNotice(
-                                icon: Icons.info_outline,
-                                color: AppColors.textMuted,
-                                message:
-                                    'No redeemed discount rewards available.',
-                              );
-                            }
-
-                            if (selectedReward != null &&
-                                rewards.every((reward) =>
-                                    reward.id != selectedReward!.id)) {
-                              selectedReward = null;
-                            }
-
-                            return Column(
-                              children: [
-                                ...rewards.map(
-                                  (reward) => _RewardSelectionTile(
-                                    reward: reward,
-                                    selected: selectedReward?.id == reward.id,
-                                    onTap: isSubmitting || isApplyingReward
-                                        ? null
-                                        : () {
-                                            setModalState(() {
-                                              selectedReward = reward;
-                                            });
-                                          },
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                SizedBox(
-                                  width: double.infinity,
-                                  child: OutlinedButton.icon(
-                                    onPressed: isApplyingReward || isSubmitting
-                                        ? null
-                                        : applySelectedReward,
-                                    icon: isApplyingReward
-                                        ? const SizedBox(
-                                            width: 16,
-                                            height: 16,
-                                            child: CircularProgressIndicator(
-                                                strokeWidth: 2),
-                                          )
-                                        : const Icon(Icons.flash_on_outlined),
-                                    label: const Text('Apply Selected Reward'),
-                                  ),
-                                ),
-                              ],
-                            );
-                          },
-                        ),
-                      ],
-                      const SizedBox(height: 18),
-                      const Text(
-                        'Shipping',
-                        style: TextStyle(
-                          color: AppColors.textPrimary,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      DropdownButtonFormField<String>(
-                        value: shippingMethod,
-                        decoration: InputDecoration(
-                          filled: true,
-                          fillColor: AppColors.orange10,
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
-                            borderSide:
-                                const BorderSide(color: AppColors.orange20),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
-                            borderSide:
-                                const BorderSide(color: AppColors.orange20),
-                          ),
-                        ),
-                        items: _checkoutShippingMethods
-                            .map(
-                              (method) => DropdownMenuItem(
-                                value: method,
-                                child: Text(method),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: isSubmitting
-                            ? null
-                            : (value) {
-                                if (value == null) return;
-                                setModalState(() {
-                                  shippingMethod = value;
-                                });
-                              },
-                      ),
-                      const SizedBox(height: 12),
-                      DropdownButtonFormField<String>(
-                        value: shippingCountry,
-                        decoration: InputDecoration(
-                          filled: true,
-                          fillColor: AppColors.orange10,
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
-                            borderSide:
-                                const BorderSide(color: AppColors.orange20),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
-                            borderSide:
-                                const BorderSide(color: AppColors.orange20),
-                          ),
-                        ),
-                        items: _checkoutCountries
-                            .map(
-                              (country) => DropdownMenuItem(
-                                value: country,
-                                child: Text(country),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: isSubmitting
-                            ? null
-                            : (value) {
-                                if (value == null) return;
-                                setModalState(() {
-                                  shippingCountry = value;
-                                });
-                              },
-                      ),
-                      const SizedBox(height: 18),
-                      Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: AppColors.orange10,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: AppColors.orange20),
-                        ),
-                        child: Column(
+              return SafeArea(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    20,
+                    20,
+                    20,
+                    20 + MediaQuery.of(context).viewInsets.bottom,
+                  ),
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            _SummaryRow(
-                              label: 'Subtotal',
-                              value: CurrencyFormatter.formatEur2Decimals(
-                                  subtotal),
+                            Text(
+                              'Checkout',
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleLarge
+                                  ?.copyWith(
+                                    color: AppColors.textPrimary,
+                                    fontWeight: FontWeight.w700,
+                                  ),
                             ),
-                            if (discountAmount > 0) ...[
-                              const SizedBox(height: 8),
-                              _SummaryRow(
-                                label:
-                                    'Discount (${appliedPercent.toStringAsFixed(0)}%)',
-                                value:
-                                    '-${CurrencyFormatter.formatEur2Decimals(discountAmount)}',
-                                valueColor: AppColors.primaryOrange,
-                              ),
-                            ],
-                            const SizedBox(height: 10),
-                            Divider(color: AppColors.orange20, height: 1),
-                            const SizedBox(height: 10),
-                            _SummaryRow(
-                              label: 'Total',
-                              value:
-                                  CurrencyFormatter.formatEur2Decimals(total),
-                              isStrong: true,
-                              valueColor: AppColors.primaryOrange,
+                            IconButton(
+                              onPressed: isSubmitting
+                                  ? null
+                                  : () => Navigator.pop(context),
+                              icon: const Icon(Icons.close),
                             ),
                           ],
                         ),
-                      ),
-                      const SizedBox(height: 16),
-                      SizedBox(
-                        width: double.infinity,
-                        height: 50,
-                        child: ElevatedButton(
-                          onPressed: isSubmitting ||
-                                  (savingsMethod == 'reward' &&
-                                      !_hasActiveCoupon)
+                        const SizedBox(height: 12),
+                        const Text(
+                          'Savings',
+                          style: TextStyle(
+                            color: AppColors.textPrimary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        _CheckoutOptionTile(
+                          title: 'No discount',
+                          subtitle: 'Pay full price',
+                          icon: Icons.remove_circle_outline,
+                          groupValue: savingsMethod,
+                          value: 'none',
+                          onChanged: isSubmitting
                               ? null
-                              : completeCheckout,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.primaryOrange,
-                            shape: RoundedRectangleBorder(
+                              : (value) {
+                                  setModalState(() {
+                                    savingsMethod = value;
+                                  });
+                                },
+                        ),
+                        _CheckoutOptionTile(
+                          title: 'Use Reward',
+                          subtitle: _hasActiveCoupon
+                              ? 'Use or replace your active reward discount'
+                              : 'Activate one redeemed discount reward for this checkout',
+                          icon: Icons.card_giftcard,
+                          groupValue: savingsMethod,
+                          value: 'reward',
+                          onChanged: isSubmitting
+                              ? null
+                              : (value) {
+                                  setModalState(() {
+                                    savingsMethod = value;
+                                  });
+                                },
+                        ),
+                        if (savingsMethod == 'reward') ...[
+                          const SizedBox(height: 12),
+                          if (_hasActiveCoupon) ...[
+                            _CheckoutNotice(
+                              icon: Icons.local_offer_outlined,
+                              color: AppColors.primaryOrange,
+                              message:
+                                  'Active reward: $_activeDiscountLabel. This discount will be used at checkout.',
+                            ),
+                            const SizedBox(height: 12),
+                          ],
+                          FutureBuilder<List<Reward>>(
+                            future: rewardsFuture,
+                            builder: (context, snapshot) {
+                              if (snapshot.connectionState ==
+                                  ConnectionState.waiting) {
+                                return const Center(
+                                  child: Padding(
+                                    padding: EdgeInsets.symmetric(vertical: 16),
+                                    child: CircularProgressIndicator(),
+                                  ),
+                                );
+                              }
+
+                              if (snapshot.hasError) {
+                                return _CheckoutNotice(
+                                  icon: Icons.error_outline,
+                                  color: AppColors.error,
+                                  message: 'Failed to load rewards',
+                                );
+                              }
+
+                              final rewards = (snapshot.data ?? const [])
+                                  .where((reward) =>
+                                      reward.type == RewardType.discount &&
+                                      reward.isValid)
+                                  .toList();
+
+                              if (rewards.isEmpty) {
+                                if (_hasActiveCoupon) {
+                                  return const SizedBox.shrink();
+                                }
+                                return const _CheckoutNotice(
+                                  icon: Icons.info_outline,
+                                  color: AppColors.textMuted,
+                                  message:
+                                      'No redeemed discount rewards available.',
+                                );
+                              }
+
+                              if (selectedReward != null &&
+                                  rewards.every((reward) =>
+                                      reward.id != selectedReward!.id)) {
+                                selectedReward = null;
+                              }
+
+                              return Column(
+                                children: [
+                                  ...rewards.map(
+                                    (reward) => _RewardSelectionTile(
+                                      reward: reward,
+                                      selected: selectedReward?.id == reward.id,
+                                      onTap: isSubmitting || isApplyingReward
+                                          ? null
+                                          : () {
+                                              setModalState(() {
+                                                selectedReward = reward;
+                                              });
+                                            },
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  SizedBox(
+                                    width: double.infinity,
+                                    child: OutlinedButton.icon(
+                                      onPressed:
+                                          isApplyingReward || isSubmitting
+                                              ? null
+                                              : applySelectedReward,
+                                      icon: isApplyingReward
+                                          ? const SizedBox(
+                                              width: 16,
+                                              height: 16,
+                                              child: CircularProgressIndicator(
+                                                  strokeWidth: 2),
+                                            )
+                                          : const Icon(Icons.flash_on_outlined),
+                                      label:
+                                          const Text('Apply Selected Reward'),
+                                    ),
+                                  ),
+                                ],
+                              );
+                            },
+                          ),
+                        ],
+                        const SizedBox(height: 18),
+                        const Text(
+                          'Delivery Information',
+                          style: TextStyle(
+                            color: AppColors.textPrimary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        _CheckoutTextField(
+                          controller: nameController,
+                          label: 'Full name',
+                          icon: Icons.person_outline,
+                          enabled: !isSubmitting,
+                        ),
+                        _CheckoutTextField(
+                          controller: usernameController,
+                          label: 'Username',
+                          icon: Icons.alternate_email,
+                          enabled: !isSubmitting,
+                        ),
+                        _CheckoutTextField(
+                          controller: addressController,
+                          label: 'Address',
+                          icon: Icons.home_outlined,
+                          enabled: !isSubmitting,
+                        ),
+                        _CheckoutTextField(
+                          controller: countryController,
+                          label: 'Country',
+                          icon: Icons.public,
+                          enabled: !isSubmitting,
+                        ),
+                        _CheckoutTextField(
+                          controller: cityController,
+                          label: 'City',
+                          icon: Icons.location_city_outlined,
+                          enabled: !isSubmitting,
+                        ),
+                        _CheckoutTextField(
+                          controller: phoneController,
+                          label: 'Phone number',
+                          icon: Icons.phone_outlined,
+                          keyboardType: TextInputType.phone,
+                          enabled: !isSubmitting,
+                        ),
+                        _CheckoutTextField(
+                          controller: zipController,
+                          label: 'ZIP code',
+                          icon: Icons.markunread_mailbox_outlined,
+                          keyboardType: TextInputType.text,
+                          enabled: !isSubmitting,
+                        ),
+                        const SizedBox(height: 8),
+                        const Text(
+                          'Shipping',
+                          style: TextStyle(
+                            color: AppColors.textPrimary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        DropdownButtonFormField<String>(
+                          value: shippingMethod,
+                          decoration: InputDecoration(
+                            filled: true,
+                            fillColor: AppColors.orange10,
+                            border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(10),
+                              borderSide:
+                                  const BorderSide(color: AppColors.orange20),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide:
+                                  const BorderSide(color: AppColors.orange20),
                             ),
                           ),
-                          child: isSubmitting
-                              ? const SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child:
-                                      CircularProgressIndicator(strokeWidth: 2),
-                                )
-                              : const Text(
-                                  'Pay Now',
-                                  style: TextStyle(
-                                    color: AppColors.textPrimary,
-                                    fontWeight: FontWeight.bold,
-                                  ),
+                          items: _checkoutShippingMethods
+                              .map(
+                                (method) => DropdownMenuItem(
+                                  value: method,
+                                  child: Text(method),
                                 ),
+                              )
+                              .toList(),
+                          onChanged: isSubmitting
+                              ? null
+                              : (value) {
+                                  if (value == null) return;
+                                  setModalState(() {
+                                    shippingMethod = value;
+                                  });
+                                },
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 18),
+                        const Text(
+                          'Payment Method',
+                          style: TextStyle(
+                            color: AppColors.textPrimary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        _CheckoutOptionTile(
+                          title: 'Card',
+                          subtitle: 'Pay with debit or credit card',
+                          icon: Icons.credit_card,
+                          groupValue: paymentMethod,
+                          value: 'card',
+                          onChanged: isSubmitting
+                              ? null
+                              : (value) {
+                                  setModalState(() {
+                                    paymentMethod = value;
+                                  });
+                                },
+                        ),
+                        if (paymentMethod == 'card') ...[
+                          const SizedBox(height: 4),
+                          _InlineCardFields(
+                            enabled: !isSubmitting,
+                            cardNumberController: cardNumberController,
+                            expiryController: cardExpiryController,
+                            cvcController: cardCvcController,
+                          ),
+                        ],
+                        const SizedBox(height: 18),
+                        Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: AppColors.orange10,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: AppColors.orange20),
+                          ),
+                          child: Column(
+                            children: [
+                              _SummaryRow(
+                                label: 'Subtotal',
+                                value: CurrencyFormatter.formatEur2Decimals(
+                                    subtotal),
+                              ),
+                              if (discountAmount > 0) ...[
+                                const SizedBox(height: 8),
+                                _SummaryRow(
+                                  label:
+                                      'Discount (${appliedPercent.toStringAsFixed(0)}%)',
+                                  value:
+                                      '-${CurrencyFormatter.formatEur2Decimals(discountAmount)}',
+                                  valueColor: AppColors.primaryOrange,
+                                ),
+                              ],
+                              if (shippingFee > 0) ...[
+                                const SizedBox(height: 8),
+                                _SummaryRow(
+                                  label: 'Express shipping',
+                                  value: CurrencyFormatter.formatEur2Decimals(
+                                      shippingFee),
+                                ),
+                              ],
+                              const SizedBox(height: 10),
+                              Divider(color: AppColors.orange20, height: 1),
+                              const SizedBox(height: 10),
+                              _SummaryRow(
+                                label: 'Total',
+                                value:
+                                    CurrencyFormatter.formatEur2Decimals(total),
+                                isStrong: true,
+                                valueColor: AppColors.primaryOrange,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        SizedBox(
+                          width: double.infinity,
+                          height: 50,
+                          child: ElevatedButton(
+                            onPressed: isSubmitting ||
+                                    (savingsMethod == 'reward' &&
+                                        !_hasActiveCoupon)
+                                ? null
+                                : completeCheckout,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.primaryOrange,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
+                            child: isSubmitting
+                                ? const SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                        strokeWidth: 2),
+                                  )
+                                : const Text(
+                                    'Pay Now',
+                                    style: TextStyle(
+                                      color: AppColors.textPrimary,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            );
-          },
-        );
-      },
-    );
+              );
+            },
+          );
+        },
+      );
+    } finally {
+      nameController.dispose();
+      usernameController.dispose();
+      addressController.dispose();
+      countryController.dispose();
+      cityController.dispose();
+      phoneController.dispose();
+      zipController.dispose();
+      cardNumberController.dispose();
+      cardExpiryController.dispose();
+      cardCvcController.dispose();
+    }
   }
 
   Future<void> _showSingleProductCheckout(
-    Product product, {
-    required String shippingMethod,
-    required String shippingCountry,
-  }) async {
+    Product product, [
+    BuildContext? checkoutContext,
+  ]) async {
+    final savedInfo = await _loadCheckoutContactInfo();
+    if (!mounted) return;
+    final modalContext = checkoutContext ?? context;
+    if (!modalContext.mounted) return;
+
+    final nameController = TextEditingController(text: savedInfo.name);
+    final usernameController = TextEditingController(text: savedInfo.username);
+    final addressController = TextEditingController(text: savedInfo.address);
+    final countryController = TextEditingController(text: savedInfo.country);
+    final cityController = TextEditingController(text: savedInfo.city);
+    final phoneController = TextEditingController(text: savedInfo.phone);
+    final zipController = TextEditingController(text: savedInfo.zipCode);
+    final cardNumberController = TextEditingController();
+    final cardExpiryController = TextEditingController();
+    final cardCvcController = TextEditingController();
+
     String paymentMethod = 'card';
     String savingsMethod = _hasActiveCoupon ? 'reward' : 'none';
+    String shippingMethod = _checkoutShippingMethods.first;
     Reward? selectedReward;
     bool isApplyingReward = false;
     bool isSubmitting = false;
     final rewardsFuture = _authService.getUserRewards();
 
-    await showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: AppColors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.only(
-          topLeft: Radius.circular(20),
-          topRight: Radius.circular(20),
+    try {
+      await showModalBottomSheet(
+        context: modalContext,
+        isScrollControlled: true,
+        backgroundColor: AppColors.white,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.only(
+            topLeft: Radius.circular(20),
+            topRight: Radius.circular(20),
+          ),
         ),
-      ),
-      builder: (sheetContext) {
-        return StatefulBuilder(
-          builder: (context, setModalState) {
-            final subtotal = product.price;
-            final appliedPercent = savingsMethod == 'reward' && _hasActiveCoupon
-                ? _user!.activeDiscountPercent
-                : 0.0;
-            final discountAmount = subtotal * (appliedPercent / 100);
-            final total =
-                (subtotal - discountAmount).clamp(0.0, double.infinity);
+        builder: (sheetContext) {
+          return StatefulBuilder(
+            builder: (context, setModalState) {
+              final subtotal = product.price;
+              final appliedPercent =
+                  savingsMethod == 'reward' && _hasActiveCoupon
+                      ? _user!.activeDiscountPercent
+                      : 0.0;
+              final discountAmount = subtotal * (appliedPercent / 100);
+              final shippingFee = _shippingFeeFor(shippingMethod);
+              final total = (subtotal - discountAmount + shippingFee)
+                  .clamp(0.0, double.infinity);
 
-            Future<void> applySelectedReward() async {
-              if (selectedReward == null) {
-                ScaffoldMessenger.of(sheetContext).showSnackBar(
-                  const SnackBar(
-                    content: Text('Select a reward first'),
-                    backgroundColor: AppColors.error,
-                  ),
-                );
-                return;
-              }
-
-              setModalState(() {
-                isApplyingReward = true;
-              });
-
-              try {
-                await RewardServiceBackend.applyUserReward(selectedReward!.id);
-                await _refreshUser();
-                if (!mounted || !sheetContext.mounted) return;
-                setModalState(() {
-                  savingsMethod = 'reward';
-                  selectedReward = null;
-                });
-                ScaffoldMessenger.of(sheetContext).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      '${_user?.activeDiscountPercent.toStringAsFixed(0) ?? '0'}% reward applied to your account',
+              Future<void> applySelectedReward() async {
+                if (selectedReward == null) {
+                  ScaffoldMessenger.of(sheetContext).showSnackBar(
+                    const SnackBar(
+                      content: Text('Select a reward first'),
+                      backgroundColor: AppColors.error,
                     ),
-                    backgroundColor: AppColors.primaryOrange,
-                  ),
-                );
-              } catch (e) {
-                if (!sheetContext.mounted) return;
-                ScaffoldMessenger.of(sheetContext).showSnackBar(
-                  SnackBar(
-                    content: Text(e.toString()),
-                    backgroundColor: AppColors.error,
-                  ),
-                );
-              } finally {
-                if (sheetContext.mounted) {
+                  );
+                  return;
+                }
+
+                setModalState(() {
+                  isApplyingReward = true;
+                });
+
+                try {
+                  await RewardServiceBackend.applyUserReward(
+                      selectedReward!.id);
+                  await _refreshUser();
+                  if (!mounted || !sheetContext.mounted) return;
                   setModalState(() {
-                    isApplyingReward = false;
+                    savingsMethod = 'reward';
+                    selectedReward = null;
                   });
+                  ScaffoldMessenger.of(sheetContext).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        '${_user?.activeDiscountPercent.toStringAsFixed(0) ?? '0'}% reward applied to your account',
+                      ),
+                      backgroundColor: AppColors.primaryOrange,
+                    ),
+                  );
+                } catch (e) {
+                  if (!sheetContext.mounted) return;
+                  ScaffoldMessenger.of(sheetContext).showSnackBar(
+                    SnackBar(
+                      content: Text(e.toString()),
+                      backgroundColor: AppColors.error,
+                    ),
+                  );
+                } finally {
+                  if (sheetContext.mounted) {
+                    setModalState(() {
+                      isApplyingReward = false;
+                    });
+                  }
                 }
               }
-            }
 
-            Future<void> completeCheckout() async {
-              setModalState(() {
-                isSubmitting = true;
-              });
+              Future<void> completeCheckout() async {
+                final checkoutInfo = _CheckoutContactInfo(
+                  name: nameController.text.trim(),
+                  username: usernameController.text.trim(),
+                  address: addressController.text.trim(),
+                  country: countryController.text.trim(),
+                  city: cityController.text.trim(),
+                  phone: phoneController.text.trim(),
+                  zipCode: zipController.text.trim(),
+                );
+                if ([
+                  checkoutInfo.name,
+                  checkoutInfo.username,
+                  checkoutInfo.address,
+                  checkoutInfo.country,
+                  checkoutInfo.city,
+                  checkoutInfo.phone,
+                  checkoutInfo.zipCode,
+                ].any((value) => value.isEmpty)) {
+                  ScaffoldMessenger.of(sheetContext).showSnackBar(
+                    const SnackBar(
+                      content:
+                          Text('Please complete your delivery information'),
+                      backgroundColor: AppColors.error,
+                    ),
+                  );
+                  return;
+                }
+                if (!isValidCardNumber(cardNumberController.text) ||
+                    !isValidExpiryDate(cardExpiryController.text) ||
+                    !isValidCvc(cardCvcController.text)) {
+                  ScaffoldMessenger.of(sheetContext).showSnackBar(
+                    const SnackBar(
+                      content: Text('Please enter valid card details'),
+                      backgroundColor: AppColors.error,
+                    ),
+                  );
+                  return;
+                }
 
-              try {
-                await ProductOrderServiceBackend.createOrder(
-                  items: [
+                setModalState(() {
+                  isSubmitting = true;
+                });
+
+                var resetSubmitting = true;
+                try {
+                  await _saveCheckoutContactInfo(checkoutInfo);
+                  final orderItems = [
                     {
                       'product_id': product.id,
                       'quantity': 1,
                     }
-                  ],
-                  paymentMethod:
-                      paymentMethod == 'cash' ? 'cash_on_delivery' : 'card',
-                  shippingMethod: shippingMethod,
-                  shippingCountry: shippingCountry,
-                  discountPercent: appliedPercent,
-                );
-                if (!mounted || !sheetContext.mounted) return;
-                Navigator.pop(sheetContext);
-                ScaffoldMessenger.of(this.context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      '${product.name} ordered with ${paymentMethod == 'card' ? 'Card' : 'Cash on Delivery'}',
+                  ];
+
+                  await ProductOrderServiceBackend.createOrder(
+                    items: orderItems,
+                    paymentMethod: 'card',
+                    shippingMethod: shippingMethod,
+                    shippingCountry: checkoutInfo.country,
+                    discountPercent: appliedPercent,
+                    shippingFee: shippingFee,
+                    shippingInfo: checkoutInfo.toJson(),
+                  );
+                  if (!mounted || !sheetContext.mounted) return;
+                  resetSubmitting = false;
+                  Navigator.of(sheetContext).pop();
+                  _showCheckoutSnackBar(
+                    SnackBar(
+                      content: Text(
+                        'Card payment confirmed. ${product.name} ordered.',
+                      ),
+                      backgroundColor: AppColors.primaryOrange,
                     ),
-                    backgroundColor: AppColors.primaryOrange,
-                  ),
-                );
-              } catch (e) {
-                if (!mounted || !sheetContext.mounted) return;
-                ScaffoldMessenger.of(this.context).showSnackBar(
-                  SnackBar(
-                    content: Text('Checkout failed: $e'),
-                    backgroundColor: AppColors.error,
-                  ),
-                );
-              } finally {
-                if (sheetContext.mounted) {
-                  setModalState(() {
-                    isSubmitting = false;
-                  });
+                  );
+                } catch (e) {
+                  if (!mounted || !sheetContext.mounted) return;
+                  ScaffoldMessenger.of(sheetContext).showSnackBar(
+                    SnackBar(
+                      content: Text('Checkout failed: $e'),
+                      backgroundColor: AppColors.error,
+                    ),
+                  );
+                } finally {
+                  if (resetSubmitting && sheetContext.mounted) {
+                    setModalState(() {
+                      isSubmitting = false;
+                    });
+                  }
                 }
               }
-            }
 
-            return SafeArea(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                  20,
-                  20,
-                  20,
-                  20 + MediaQuery.of(context).viewInsets.bottom,
-                ),
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            'Proceed to Checkout',
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleLarge
-                                ?.copyWith(
+              return SafeArea(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    20,
+                    20,
+                    20,
+                    20 + MediaQuery.of(context).viewInsets.bottom,
+                  ),
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'Proceed to Checkout',
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleLarge
+                                  ?.copyWith(
+                                    color: AppColors.textPrimary,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                            ),
+                            IconButton(
+                              onPressed: isSubmitting
+                                  ? null
+                                  : () => Navigator.pop(context),
+                              icon: const Icon(Icons.close),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: AppColors.orange10,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: AppColors.orange20),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                product.name,
+                                style: const TextStyle(
                                   color: AppColors.textPrimary,
                                   fontWeight: FontWeight.w700,
                                 ),
-                          ),
-                          IconButton(
-                            onPressed: isSubmitting
-                                ? null
-                                : () => Navigator.pop(context),
-                            icon: const Icon(Icons.close),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: AppColors.orange10,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: AppColors.orange20),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              product.name,
-                              style: const TextStyle(
-                                color: AppColors.textPrimary,
-                                fontWeight: FontWeight.w700,
                               ),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              product.category,
-                              style: const TextStyle(
-                                color: AppColors.textSecondary,
-                                fontSize: 12,
+                              const SizedBox(height: 6),
+                              Text(
+                                product.category,
+                                style: const TextStyle(
+                                  color: AppColors.textSecondary,
+                                  fontSize: 12,
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 8),
-                            _SummaryRow(
-                              label: 'Item price',
-                              value: CurrencyFormatter.formatEur2Decimals(
-                                  product.price),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 18),
-                      const Text(
-                        'Payment Method',
-                        style: TextStyle(
-                          color: AppColors.textPrimary,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      _CheckoutOptionTile(
-                        title: 'Card',
-                        subtitle: 'Pay with debit or credit card',
-                        icon: Icons.credit_card,
-                        groupValue: paymentMethod,
-                        value: 'card',
-                        onChanged: isSubmitting
-                            ? null
-                            : (value) {
-                                setModalState(() {
-                                  paymentMethod = value;
-                                });
-                              },
-                      ),
-                      _CheckoutOptionTile(
-                        title: 'Cash on Delivery',
-                        subtitle: 'Pay when the order arrives',
-                        icon: Icons.local_shipping_outlined,
-                        groupValue: paymentMethod,
-                        value: 'cash',
-                        onChanged: isSubmitting
-                            ? null
-                            : (value) {
-                                setModalState(() {
-                                  paymentMethod = value;
-                                });
-                              },
-                      ),
-                      const SizedBox(height: 18),
-                      const Text(
-                        'Savings',
-                        style: TextStyle(
-                          color: AppColors.textPrimary,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      _CheckoutOptionTile(
-                        title: 'No discount',
-                        subtitle: 'Buy this item at the standard price',
-                        icon: Icons.remove_circle_outline,
-                        groupValue: savingsMethod,
-                        value: 'none',
-                        onChanged: isSubmitting
-                            ? null
-                            : (value) {
-                                setModalState(() {
-                                  savingsMethod = value;
-                                });
-                              },
-                      ),
-                      _CheckoutOptionTile(
-                        title: 'Use Reward',
-                        subtitle: _hasActiveCoupon
-                            ? 'Use or replace your active reward discount'
-                            : 'Apply a redeemed discount reward before paying',
-                        icon: Icons.card_giftcard,
-                        groupValue: savingsMethod,
-                        value: 'reward',
-                        onChanged: isSubmitting
-                            ? null
-                            : (value) {
-                                setModalState(() {
-                                  savingsMethod = value;
-                                });
-                              },
-                      ),
-                      if (savingsMethod == 'reward') ...[
-                        const SizedBox(height: 12),
-                        if (_hasActiveCoupon) ...[
-                          _CheckoutNotice(
-                            icon: Icons.local_offer_outlined,
-                            color: AppColors.primaryOrange,
-                            message:
-                                'Active reward: $_activeDiscountLabel. This discount will be used at checkout.',
-                          ),
-                          const SizedBox(height: 12),
-                        ],
-                        FutureBuilder<List<Reward>>(
-                          future: rewardsFuture,
-                          builder: (context, snapshot) {
-                            if (snapshot.connectionState ==
-                                ConnectionState.waiting) {
-                              return const Center(
-                                child: Padding(
-                                  padding: EdgeInsets.symmetric(vertical: 16),
-                                  child: CircularProgressIndicator(),
-                                ),
-                              );
-                            }
-
-                            if (snapshot.hasError) {
-                              return const _CheckoutNotice(
-                                icon: Icons.error_outline,
-                                color: AppColors.error,
-                                message: 'Failed to load rewards',
-                              );
-                            }
-
-                            final rewards = (snapshot.data ?? const [])
-                                .where((reward) =>
-                                    reward.type == RewardType.discount &&
-                                    reward.isValid)
-                                .toList();
-
-                            if (rewards.isEmpty) {
-                              if (_hasActiveCoupon) {
-                                return const SizedBox.shrink();
-                              }
-                              return const _CheckoutNotice(
-                                icon: Icons.info_outline,
-                                color: AppColors.textMuted,
-                                message:
-                                    'No redeemed discount rewards available.',
-                              );
-                            }
-
-                            if (selectedReward != null &&
-                                rewards.every((reward) =>
-                                    reward.id != selectedReward!.id)) {
-                              selectedReward = null;
-                            }
-
-                            return Column(
-                              children: [
-                                ...rewards.map(
-                                  (reward) => _RewardSelectionTile(
-                                    reward: reward,
-                                    selected: selectedReward?.id == reward.id,
-                                    onTap: isSubmitting || isApplyingReward
-                                        ? null
-                                        : () {
-                                            setModalState(() {
-                                              selectedReward = reward;
-                                            });
-                                          },
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                SizedBox(
-                                  width: double.infinity,
-                                  child: OutlinedButton.icon(
-                                    onPressed: isApplyingReward || isSubmitting
-                                        ? null
-                                        : applySelectedReward,
-                                    icon: isApplyingReward
-                                        ? const SizedBox(
-                                            width: 16,
-                                            height: 16,
-                                            child: CircularProgressIndicator(
-                                                strokeWidth: 2),
-                                          )
-                                        : const Icon(Icons.flash_on_outlined),
-                                    label: const Text('Apply Selected Reward'),
-                                  ),
-                                ),
-                              ],
-                            );
-                          },
-                        ),
-                      ],
-                      const SizedBox(height: 18),
-                      const Text(
-                        'Shipping',
-                        style: TextStyle(
-                          color: AppColors.textPrimary,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      _CheckoutInfoRow(
-                        label: 'Method',
-                        value: shippingMethod,
-                      ),
-                      const SizedBox(height: 8),
-                      _CheckoutInfoRow(
-                        label: 'Country',
-                        value: shippingCountry,
-                      ),
-                      const SizedBox(height: 18),
-                      Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: AppColors.orange10,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: AppColors.orange20),
-                        ),
-                        child: Column(
-                          children: [
-                            _SummaryRow(
-                              label: 'Subtotal',
-                              value: CurrencyFormatter.formatEur2Decimals(
-                                  subtotal),
-                            ),
-                            if (discountAmount > 0) ...[
                               const SizedBox(height: 8),
                               _SummaryRow(
-                                label:
-                                    'Discount (${appliedPercent.toStringAsFixed(0)}%)',
+                                label: 'Item price',
+                                value: CurrencyFormatter.formatEur2Decimals(
+                                    product.price),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 18),
+                        const Text(
+                          'Savings',
+                          style: TextStyle(
+                            color: AppColors.textPrimary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        _CheckoutOptionTile(
+                          title: 'No discount',
+                          subtitle: 'Buy this item at the standard price',
+                          icon: Icons.remove_circle_outline,
+                          groupValue: savingsMethod,
+                          value: 'none',
+                          onChanged: isSubmitting
+                              ? null
+                              : (value) {
+                                  setModalState(() {
+                                    savingsMethod = value;
+                                  });
+                                },
+                        ),
+                        _CheckoutOptionTile(
+                          title: 'Use Reward',
+                          subtitle: _hasActiveCoupon
+                              ? 'Use or replace your active reward discount'
+                              : 'Apply a redeemed discount reward before paying',
+                          icon: Icons.card_giftcard,
+                          groupValue: savingsMethod,
+                          value: 'reward',
+                          onChanged: isSubmitting
+                              ? null
+                              : (value) {
+                                  setModalState(() {
+                                    savingsMethod = value;
+                                  });
+                                },
+                        ),
+                        if (savingsMethod == 'reward') ...[
+                          const SizedBox(height: 12),
+                          if (_hasActiveCoupon) ...[
+                            _CheckoutNotice(
+                              icon: Icons.local_offer_outlined,
+                              color: AppColors.primaryOrange,
+                              message:
+                                  'Active reward: $_activeDiscountLabel. This discount will be used at checkout.',
+                            ),
+                            const SizedBox(height: 12),
+                          ],
+                          FutureBuilder<List<Reward>>(
+                            future: rewardsFuture,
+                            builder: (context, snapshot) {
+                              if (snapshot.connectionState ==
+                                  ConnectionState.waiting) {
+                                return const Center(
+                                  child: Padding(
+                                    padding: EdgeInsets.symmetric(vertical: 16),
+                                    child: CircularProgressIndicator(),
+                                  ),
+                                );
+                              }
+
+                              if (snapshot.hasError) {
+                                return const _CheckoutNotice(
+                                  icon: Icons.error_outline,
+                                  color: AppColors.error,
+                                  message: 'Failed to load rewards',
+                                );
+                              }
+
+                              final rewards = (snapshot.data ?? const [])
+                                  .where((reward) =>
+                                      reward.type == RewardType.discount &&
+                                      reward.isValid)
+                                  .toList();
+
+                              if (rewards.isEmpty) {
+                                if (_hasActiveCoupon) {
+                                  return const SizedBox.shrink();
+                                }
+                                return const _CheckoutNotice(
+                                  icon: Icons.info_outline,
+                                  color: AppColors.textMuted,
+                                  message:
+                                      'No redeemed discount rewards available.',
+                                );
+                              }
+
+                              if (selectedReward != null &&
+                                  rewards.every((reward) =>
+                                      reward.id != selectedReward!.id)) {
+                                selectedReward = null;
+                              }
+
+                              return Column(
+                                children: [
+                                  ...rewards.map(
+                                    (reward) => _RewardSelectionTile(
+                                      reward: reward,
+                                      selected: selectedReward?.id == reward.id,
+                                      onTap: isSubmitting || isApplyingReward
+                                          ? null
+                                          : () {
+                                              setModalState(() {
+                                                selectedReward = reward;
+                                              });
+                                            },
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  SizedBox(
+                                    width: double.infinity,
+                                    child: OutlinedButton.icon(
+                                      onPressed:
+                                          isApplyingReward || isSubmitting
+                                              ? null
+                                              : applySelectedReward,
+                                      icon: isApplyingReward
+                                          ? const SizedBox(
+                                              width: 16,
+                                              height: 16,
+                                              child: CircularProgressIndicator(
+                                                  strokeWidth: 2),
+                                            )
+                                          : const Icon(Icons.flash_on_outlined),
+                                      label:
+                                          const Text('Apply Selected Reward'),
+                                    ),
+                                  ),
+                                ],
+                              );
+                            },
+                          ),
+                        ],
+                        const SizedBox(height: 18),
+                        const Text(
+                          'Delivery Information',
+                          style: TextStyle(
+                            color: AppColors.textPrimary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        _CheckoutTextField(
+                          controller: nameController,
+                          label: 'Full name',
+                          icon: Icons.person_outline,
+                          enabled: !isSubmitting,
+                        ),
+                        _CheckoutTextField(
+                          controller: usernameController,
+                          label: 'Username',
+                          icon: Icons.alternate_email,
+                          enabled: !isSubmitting,
+                        ),
+                        _CheckoutTextField(
+                          controller: addressController,
+                          label: 'Address',
+                          icon: Icons.home_outlined,
+                          enabled: !isSubmitting,
+                        ),
+                        _CheckoutTextField(
+                          controller: countryController,
+                          label: 'Country',
+                          icon: Icons.public,
+                          enabled: !isSubmitting,
+                        ),
+                        _CheckoutTextField(
+                          controller: cityController,
+                          label: 'City',
+                          icon: Icons.location_city_outlined,
+                          enabled: !isSubmitting,
+                        ),
+                        _CheckoutTextField(
+                          controller: phoneController,
+                          label: 'Phone number',
+                          icon: Icons.phone_outlined,
+                          keyboardType: TextInputType.phone,
+                          enabled: !isSubmitting,
+                        ),
+                        _CheckoutTextField(
+                          controller: zipController,
+                          label: 'ZIP code',
+                          icon: Icons.markunread_mailbox_outlined,
+                          keyboardType: TextInputType.text,
+                          enabled: !isSubmitting,
+                        ),
+                        const SizedBox(height: 8),
+                        const Text(
+                          'Shipping',
+                          style: TextStyle(
+                            color: AppColors.textPrimary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        DropdownButtonFormField<String>(
+                          value: shippingMethod,
+                          decoration: InputDecoration(
+                            filled: true,
+                            fillColor: AppColors.orange10,
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide:
+                                  const BorderSide(color: AppColors.orange20),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide:
+                                  const BorderSide(color: AppColors.orange20),
+                            ),
+                          ),
+                          items: _checkoutShippingMethods
+                              .map(
+                                (method) => DropdownMenuItem(
+                                  value: method,
+                                  child: Text(method),
+                                ),
+                              )
+                              .toList(),
+                          onChanged: isSubmitting
+                              ? null
+                              : (value) {
+                                  if (value == null) return;
+                                  setModalState(() {
+                                    shippingMethod = value;
+                                  });
+                                },
+                        ),
+                        const SizedBox(height: 18),
+                        const Text(
+                          'Payment Method',
+                          style: TextStyle(
+                            color: AppColors.textPrimary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        _CheckoutOptionTile(
+                          title: 'Card',
+                          subtitle: 'Pay with debit or credit card',
+                          icon: Icons.credit_card,
+                          groupValue: paymentMethod,
+                          value: 'card',
+                          onChanged: isSubmitting
+                              ? null
+                              : (value) {
+                                  setModalState(() {
+                                    paymentMethod = value;
+                                  });
+                                },
+                        ),
+                        if (paymentMethod == 'card') ...[
+                          const SizedBox(height: 4),
+                          _InlineCardFields(
+                            enabled: !isSubmitting,
+                            cardNumberController: cardNumberController,
+                            expiryController: cardExpiryController,
+                            cvcController: cardCvcController,
+                          ),
+                        ],
+                        const SizedBox(height: 18),
+                        Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: AppColors.orange10,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: AppColors.orange20),
+                          ),
+                          child: Column(
+                            children: [
+                              _SummaryRow(
+                                label: 'Subtotal',
+                                value: CurrencyFormatter.formatEur2Decimals(
+                                    subtotal),
+                              ),
+                              if (discountAmount > 0) ...[
+                                const SizedBox(height: 8),
+                                _SummaryRow(
+                                  label:
+                                      'Discount (${appliedPercent.toStringAsFixed(0)}%)',
+                                  value:
+                                      '-${CurrencyFormatter.formatEur2Decimals(discountAmount)}',
+                                  valueColor: AppColors.primaryOrange,
+                                ),
+                              ],
+                              if (shippingFee > 0) ...[
+                                const SizedBox(height: 8),
+                                _SummaryRow(
+                                  label: 'Express shipping',
+                                  value: CurrencyFormatter.formatEur2Decimals(
+                                      shippingFee),
+                                ),
+                              ],
+                              const SizedBox(height: 10),
+                              Divider(color: AppColors.orange20, height: 1),
+                              const SizedBox(height: 10),
+                              _SummaryRow(
+                                label: 'Total',
                                 value:
-                                    '-${CurrencyFormatter.formatEur2Decimals(discountAmount)}',
+                                    CurrencyFormatter.formatEur2Decimals(total),
+                                isStrong: true,
                                 valueColor: AppColors.primaryOrange,
                               ),
                             ],
-                            const SizedBox(height: 10),
-                            Divider(color: AppColors.orange20, height: 1),
-                            const SizedBox(height: 10),
-                            _SummaryRow(
-                              label: 'Total',
-                              value:
-                                  CurrencyFormatter.formatEur2Decimals(total),
-                              isStrong: true,
-                              valueColor: AppColors.primaryOrange,
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      SizedBox(
-                        width: double.infinity,
-                        height: 50,
-                        child: ElevatedButton(
-                          onPressed: isSubmitting ||
-                                  (savingsMethod == 'reward' &&
-                                      !_hasActiveCoupon)
-                              ? null
-                              : completeCheckout,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.primaryOrange,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
-                            ),
                           ),
-                          child: isSubmitting
-                              ? const SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child:
-                                      CircularProgressIndicator(strokeWidth: 2),
-                                )
-                              : const Text(
-                                  'Pay Now',
-                                  style: TextStyle(
-                                    color: AppColors.textPrimary,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 16),
+                        SizedBox(
+                          width: double.infinity,
+                          height: 50,
+                          child: ElevatedButton(
+                            onPressed: isSubmitting ||
+                                    (savingsMethod == 'reward' &&
+                                        !_hasActiveCoupon)
+                                ? null
+                                : completeCheckout,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.primaryOrange,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
+                            child: isSubmitting
+                                ? const SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                        strokeWidth: 2),
+                                  )
+                                : const Text(
+                                    'Pay Now',
+                                    style: TextStyle(
+                                      color: AppColors.textPrimary,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            );
-          },
-        );
-      },
-    );
+              );
+            },
+          );
+        },
+      );
+    } finally {
+      nameController.dispose();
+      usernameController.dispose();
+      addressController.dispose();
+      countryController.dispose();
+      cityController.dispose();
+      phoneController.dispose();
+      zipController.dispose();
+      cardNumberController.dispose();
+      cardExpiryController.dispose();
+      cardCvcController.dispose();
+    }
   }
 
   /// Calculate cart total with active discount
@@ -1988,12 +2304,8 @@ class _ShopScreenState extends State<ShopScreen> {
               product: product,
               isGuest: _authService.isGuest,
               onAddToCart: () => _addToCart(product),
-              onBuyNow: (shippingMethod, shippingCountry) =>
-                  _showSingleProductCheckout(
-                product,
-                shippingMethod: shippingMethod,
-                shippingCountry: shippingCountry,
-              ),
+              onBuyNow: (detailsContext) =>
+                  _showSingleProductCheckout(product, detailsContext),
             ),
           ),
         );
@@ -2107,12 +2419,9 @@ class _ShopScreenState extends State<ShopScreen> {
                                 product: product,
                                 isGuest: _authService.isGuest,
                                 onAddToCart: () => _addToCart(product),
-                                onBuyNow: (shippingMethod, shippingCountry) =>
+                                onBuyNow: (detailsContext) =>
                                     _showSingleProductCheckout(
-                                  product,
-                                  shippingMethod: shippingMethod,
-                                  shippingCountry: shippingCountry,
-                                ),
+                                        product, detailsContext),
                               ),
                             ),
                           );
@@ -2229,6 +2538,214 @@ class _CheckoutOptionTile extends StatelessWidget {
   }
 }
 
+class _CheckoutTextField extends StatelessWidget {
+  final TextEditingController controller;
+  final String label;
+  final IconData icon;
+  final TextInputType keyboardType;
+  final bool enabled;
+
+  const _CheckoutTextField({
+    required this.controller,
+    required this.label,
+    required this.icon,
+    this.keyboardType = TextInputType.text,
+    this.enabled = true,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: TextField(
+        controller: controller,
+        enabled: enabled,
+        keyboardType: keyboardType,
+        textInputAction: TextInputAction.next,
+        decoration: InputDecoration(
+          labelText: label,
+          prefixIcon: Icon(icon),
+          filled: true,
+          fillColor: AppColors.orange10,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(10),
+            borderSide: const BorderSide(color: AppColors.orange20),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(10),
+            borderSide: const BorderSide(color: AppColors.orange20),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(10),
+            borderSide: const BorderSide(color: AppColors.primaryOrange),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _InlineCardFields extends StatelessWidget {
+  final bool enabled;
+  final TextEditingController cardNumberController;
+  final TextEditingController expiryController;
+  final TextEditingController cvcController;
+
+  const _InlineCardFields({
+    required this.enabled,
+    required this.cardNumberController,
+    required this.expiryController,
+    required this.cvcController,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.orange10,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.orange20),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: const [
+              _PaymentBadge(label: 'Visa'),
+              SizedBox(width: 6),
+              _PaymentBadge(label: 'Mastercard'),
+              SizedBox(width: 6),
+              _PaymentBadge(label: 'Stripe'),
+            ],
+          ),
+          const SizedBox(height: 12),
+          _CardDetailField(
+            controller: cardNumberController,
+            enabled: enabled,
+            label: 'Card number',
+            hint: '4242 4242 4242 4242',
+            icon: Icons.credit_card,
+            keyboardType: TextInputType.number,
+            inputFormatters: const [CardNumberInputFormatter()],
+            textInputAction: TextInputAction.next,
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: _CardDetailField(
+                  controller: expiryController,
+                  enabled: enabled,
+                  label: 'MM/YY',
+                  hint: '03/29',
+                  icon: Icons.calendar_today_outlined,
+                  keyboardType: TextInputType.datetime,
+                  inputFormatters: const [ExpiryDateInputFormatter()],
+                  textInputAction: TextInputAction.next,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _CardDetailField(
+                  controller: cvcController,
+                  enabled: enabled,
+                  label: 'CVC',
+                  hint: '123',
+                  icon: Icons.lock_outline,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: const [FixedLengthDigitsInputFormatter(4)],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CardDetailField extends StatelessWidget {
+  final TextEditingController controller;
+  final bool enabled;
+  final String label;
+  final String hint;
+  final IconData icon;
+  final TextInputType keyboardType;
+  final List<TextInputFormatter> inputFormatters;
+  final TextInputAction? textInputAction;
+
+  const _CardDetailField({
+    required this.controller,
+    required this.enabled,
+    required this.label,
+    required this.hint,
+    required this.icon,
+    required this.keyboardType,
+    required this.inputFormatters,
+    this.textInputAction,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: controller,
+      enabled: enabled,
+      keyboardType: keyboardType,
+      textInputAction: textInputAction,
+      inputFormatters: inputFormatters,
+      decoration: InputDecoration(
+        labelText: label,
+        hintText: hint,
+        prefixIcon: Icon(icon, size: 20),
+        filled: true,
+        fillColor: AppColors.white,
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: AppColors.orange20),
+        ),
+        disabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: AppColors.orange20),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: AppColors.primaryOrange),
+        ),
+      ),
+    );
+  }
+}
+
+class _PaymentBadge extends StatelessWidget {
+  final String label;
+
+  const _PaymentBadge({required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: AppColors.white,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: AppColors.orange20),
+      ),
+      child: Text(
+        label,
+        style: const TextStyle(
+          color: AppColors.textSecondary,
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+}
+
 class _RewardSelectionTile extends StatelessWidget {
   final Reward reward;
   final bool selected;
@@ -2296,52 +2813,6 @@ class _RewardSelectionTile extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _CheckoutInfoRow extends StatelessWidget {
-  final String label;
-  final String value;
-
-  const _CheckoutInfoRow({
-    required this.label,
-    required this.value,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppColors.orange10,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.orange20),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(
-            label,
-            style: const TextStyle(
-              color: AppColors.textSecondary,
-              fontSize: 12,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              value,
-              textAlign: TextAlign.right,
-              style: const TextStyle(
-                color: AppColors.textPrimary,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

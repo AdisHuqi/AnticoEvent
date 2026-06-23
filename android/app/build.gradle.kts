@@ -30,6 +30,19 @@ android {
         versionName = flutter.versionName
     }
 
+    flavorDimensions += "app"
+    productFlavors {
+        create("customer") {
+            dimension = "app"
+            resValue("string", "app_name", "AnticoEvent")
+        }
+        create("admin") {
+            dimension = "app"
+            applicationIdSuffix = ".admin"
+            resValue("string", "app_name", "Antico Admin")
+        }
+    }
+
     buildTypes {
         release {
             // TODO: Add your own signing config for the release build.
@@ -41,4 +54,31 @@ android {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    implementation("androidx.appcompat:appcompat:1.7.0")
+}
+
+val flutterOutputDir = rootProject.projectDir.resolve("../build/app/outputs")
+val flutterApkDir = flutterOutputDir.resolve("flutter-apk")
+val copyCustomerDebugApkForUnflavoredRun by tasks.registering {
+    doLast {
+        val customerApk = listOf(
+            flutterApkDir.resolve("app-customer-debug.apk"),
+            flutterOutputDir.resolve("apk/customer/debug/app-customer-debug.apk"),
+        ).firstOrNull { it.exists() } ?: return@doLast
+
+        flutterApkDir.mkdirs()
+        customerApk.copyTo(flutterApkDir.resolve("app-debug.apk"), overwrite = true)
+
+        val customerSha = flutterApkDir.resolve("app-customer-debug.apk.sha1")
+        if (customerSha.exists()) {
+            customerSha.copyTo(flutterApkDir.resolve("app-debug.apk.sha1"), overwrite = true)
+        }
+    }
+}
+
+tasks.matching { it.name == "assembleDebug" }.configureEach {
+    finalizedBy(copyCustomerDebugApkForUnflavoredRun)
 }

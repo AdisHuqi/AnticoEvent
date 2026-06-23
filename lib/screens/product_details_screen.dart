@@ -11,8 +11,7 @@ import '../utils/guest_action_guard.dart';
 class ProductDetailsScreen extends StatefulWidget {
   final Product product;
   final Future<void> Function() onAddToCart;
-  final Future<void> Function(String shippingMethod, String shippingCountry)
-      onBuyNow;
+  final Future<void> Function(BuildContext context) onBuyNow;
   final bool isGuest;
 
   const ProductDetailsScreen({
@@ -29,8 +28,6 @@ class ProductDetailsScreen extends StatefulWidget {
 
 class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
   String? _selectedSize;
-  String? _selectedShippingMethod;
-  String? _selectedLocation;
   late List<Review> _reviews;
   bool _isLoadingReviews = true;
   bool _isLoadingReviewEligibility = true;
@@ -38,75 +35,6 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
   late int _availableStock;
 
   final List<String> _sizes = ['S', 'M', 'L', 'XL', 'XXL'];
-  final List<String> _shippingMethods = [
-    'Standard (5-7 days)',
-    'Express (2-3 days)',
-  ];
-  final List<String> _locations = [
-    'Albania',
-    'Algeria',
-    'Argentina',
-    'Australia',
-    'Austria',
-    'Bangladesh',
-    'Belgium',
-    'Brazil',
-    'Canada',
-    'Chile',
-    'China',
-    'Colombia',
-    'Croatia',
-    'Cyprus',
-    'Czech Republic',
-    'Denmark',
-    'Egypt',
-    'Estonia',
-    'Finland',
-    'France',
-    'Germany',
-    'Greece',
-    'Hong Kong',
-    'Hungary',
-    'India',
-    'Indonesia',
-    'Ireland',
-    'Israel',
-    'Italy',
-    'Japan',
-    'Kenya',
-    'South Korea',
-    'Latvia',
-    'Lithuania',
-    'Luxembourg',
-    'Malaysia',
-    'Mexico',
-    'Netherlands',
-    'New Zealand',
-    'Nigeria',
-    'Norway',
-    'Pakistan',
-    'Peru',
-    'Philippines',
-    'Poland',
-    'Portugal',
-    'Romania',
-    'Russia',
-    'Saudi Arabia',
-    'Singapore',
-    'Slovakia',
-    'Slovenia',
-    'Spain',
-    'Sweden',
-    'Switzerland',
-    'Thailand',
-    'Turkey',
-    'Ukraine',
-    'United Arab Emirates',
-    'United Kingdom',
-    'United States',
-    'Vietnam',
-    'South Africa',
-  ];
 
   @override
   void initState() {
@@ -127,26 +55,6 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Please select a size'),
-          backgroundColor: AppColors.primaryOrange,
-        ),
-      );
-      return false;
-    }
-
-    if (_selectedShippingMethod == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please select a shipping method'),
-          backgroundColor: AppColors.primaryOrange,
-        ),
-      );
-      return false;
-    }
-
-    if (_selectedLocation == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please select a country'),
           backgroundColor: AppColors.primaryOrange,
         ),
       );
@@ -419,143 +327,6 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
               const SizedBox(height: 20),
             ],
 
-            // Shipping method
-            Text(
-              'Shipping Method',
-              style: const TextStyle(
-                color: AppColors.textPrimary,
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 12),
-            Container(
-              decoration: BoxDecoration(
-                color: AppColors.orange10,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: AppColors.orange20),
-              ),
-              child: Column(
-                children: _shippingMethods.map((method) {
-                  final isSelected = _selectedShippingMethod == method;
-                  return GestureDetector(
-                    onTap: () {
-                      setState(() {
-                        _selectedShippingMethod = method;
-                      });
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: isSelected
-                            ? AppColors.primaryOrange
-                            : Colors.transparent,
-                        border: Border(
-                          bottom: BorderSide(
-                            color: AppColors.orange20,
-                          ),
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 20,
-                            height: 20,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: isSelected
-                                    ? AppColors.white
-                                    : AppColors.textSecondary,
-                                width: 2,
-                              ),
-                            ),
-                            child: isSelected
-                                ? Center(
-                                    child: Container(
-                                      width: 8,
-                                      height: 8,
-                                      decoration: const BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        color: AppColors.primaryOrange,
-                                      ),
-                                    ),
-                                  )
-                                : null,
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              method,
-                              style: const TextStyle(
-                                color: AppColors.textPrimary,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                }).toList(),
-              ),
-            ),
-            const SizedBox(height: 20),
-
-            // Delivery location
-            Text(
-              'Select Country',
-              style: const TextStyle(
-                color: AppColors.textPrimary,
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 12),
-            Container(
-              decoration: BoxDecoration(
-                color: AppColors.white,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: AppColors.orange20),
-              ),
-              child: DropdownButton<String>(
-                value: _selectedLocation,
-                hint: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Text(
-                    'Choose a country',
-                    style: TextStyle(color: AppColors.textSecondary),
-                  ),
-                ),
-                dropdownColor: AppColors.white,
-                isExpanded: true,
-                underline: const SizedBox(),
-                items: _locations.map((String location) {
-                  return DropdownMenuItem<String>(
-                    value: location,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: Text(
-                        location,
-                        style: const TextStyle(
-                          color: AppColors.textPrimary,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                  );
-                }).toList(),
-                onChanged: (String? newValue) {
-                  if (newValue != null) {
-                    setState(() {
-                      _selectedLocation = newValue;
-                    });
-                  }
-                },
-              ),
-            ),
-            const SizedBox(height: 24),
-
             // Reviews section
             Text(
               'Reviews',
@@ -786,10 +557,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                                 return;
                               }
                               if (!_validatePurchaseOptions()) return;
-                              await widget.onBuyNow(
-                                _selectedShippingMethod!,
-                                _selectedLocation!,
-                              );
+                              await widget.onBuyNow(context);
                             }
                           : null,
                       style: ElevatedButton.styleFrom(

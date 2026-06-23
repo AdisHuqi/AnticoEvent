@@ -60,7 +60,7 @@ class AppImagePlaceholder extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [AppColors.primaryOrange, AppColors.primaryOrange],
+          colors: [AppColors.surfaceSoft, AppColors.orange20],
         ),
       ),
       child: Center(

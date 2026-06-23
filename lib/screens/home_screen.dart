@@ -14,6 +14,7 @@ import 'event_details_screen.dart';
 import 'messages_screen.dart';
 import 'shop_screen.dart';
 import 'reward_shop_screen.dart';
+import 'my_orders_screen.dart';
 import 'profile_screen.dart';
 import 'wheel_screen.dart';
 import 'login_screen.dart';
@@ -165,6 +166,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   /// Build events list view
+  // ignore: unused_element
   Widget _buildEventsList() {
     final filteredEvents = _getFilteredEvents();
 
@@ -430,7 +432,8 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                           ),
                           Text(
-                            CurrencyProvider.formatPrice(event.price, event.currency),
+                            CurrencyProvider.formatPrice(
+                                event.price, event.currency),
                             style: Theme.of(context)
                                 .textTheme
                                 .titleMedium
@@ -444,12 +447,14 @@ class _HomeScreenState extends State<HomeScreen> {
                             Padding(
                               padding: const EdgeInsets.only(top: 4),
                               child: Container(
-                                padding:
-                                    const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 6, vertical: 2),
                                 decoration: BoxDecoration(
-                                  color: AppColors.primaryOrange.withOpacity(0.1),
+                                  color:
+                                      AppColors.primaryOrange.withOpacity(0.1),
                                   border: Border.all(
-                                    color: AppColors.primaryOrange.withOpacity(0.5),
+                                    color: AppColors.primaryOrange
+                                        .withOpacity(0.5),
                                   ),
                                   borderRadius: BorderRadius.circular(4),
                                 ),
@@ -494,6 +499,457 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Widget _buildEventsListPolished() {
+    final filteredEvents = _getFilteredEvents();
+    final featuredCount = _events.take(3).length;
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildHomeHero(featuredCount),
+          const SizedBox(height: 20),
+          _buildScopeSegmentedControl(),
+          const SizedBox(height: 18),
+          if (_eventsLoading)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 44),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (filteredEvents.isEmpty)
+            _buildEmptyEventsState()
+          else ...[
+            Text(
+              'Browse events',
+              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+            ),
+            const SizedBox(height: 12),
+            ListView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: filteredEvents.length,
+              itemBuilder: (context, index) {
+                return _buildPolishedEventCard(filteredEvents[index]);
+              },
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHomeHero(int featuredCount) {
+    final userName = _authService.currentUser?.username ?? 'Guest';
+
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: AppColors.darkGray,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Hi, $userName',
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: AppColors.white.withOpacity(0.74),
+                ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Find your next event',
+            style: Theme.of(context).textTheme.displaySmall?.copyWith(
+                  color: AppColors.white,
+                  fontWeight: FontWeight.w700,
+                ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Book tickets, collect coins, and unlock rewards from one place.',
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: AppColors.white.withOpacity(0.76),
+                ),
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              _buildHeroMetric(
+                icon: Icons.event_available_outlined,
+                label: 'Events',
+                value: _eventsLoading ? '--' : _events.length.toString(),
+              ),
+              const SizedBox(width: 10),
+              _buildHeroMetric(
+                icon: Icons.star_border_outlined,
+                label: 'Featured',
+                value: featuredCount.toString(),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHeroMetric({
+    required IconData icon,
+    required String label,
+    required String value,
+  }) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: AppColors.white.withOpacity(0.08),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: AppColors.white.withOpacity(0.10)),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, color: AppColors.white, size: 18),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                label,
+                style: const TextStyle(
+                  color: AppColors.white,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            Text(
+              value,
+              style: const TextStyle(
+                color: AppColors.white,
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildScopeSegmentedControl() {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        children: [
+          _buildScopeSegment(
+            label: 'All',
+            icon: Icons.grid_view_outlined,
+            scope: 'all',
+          ),
+          _buildScopeSegment(
+            label: 'National',
+            icon: Icons.place_outlined,
+            scope: 'national',
+          ),
+          _buildScopeSegment(
+            label: 'International',
+            icon: Icons.public_outlined,
+            scope: 'international',
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildScopeSegment({
+    required String label,
+    required IconData icon,
+    required String scope,
+  }) {
+    final isSelected = _selectedEventScope == scope;
+
+    return Expanded(
+      child: InkWell(
+        onTap: () {
+          setState(() {
+            _selectedEventScope = scope;
+          });
+        },
+        borderRadius: BorderRadius.circular(8),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+          decoration: BoxDecoration(
+            color: isSelected ? AppColors.primaryOrange : Colors.transparent,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                icon,
+                size: 16,
+                color: isSelected ? AppColors.white : AppColors.textMuted,
+              ),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    color:
+                        isSelected ? AppColors.white : AppColors.textSecondary,
+                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                    fontSize: 12,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmptyEventsState() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 48),
+      child: Center(
+        child: Column(
+          children: [
+            const Icon(
+              Icons.event_busy_outlined,
+              size: 42,
+              color: AppColors.textMuted,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'No events found for this filter',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPolishedEventCard(Event event) {
+    final placeholder =
+        const AppImagePlaceholder(icon: Icons.event, iconSize: 64);
+
+    return InkWell(
+      onTap: () {
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (context) => EventDetailsScreen(event: event),
+          ),
+        );
+      },
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 14),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppColors.border),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Stack(
+              children: [
+                AspectRatio(
+                  aspectRatio: 16 / 9,
+                  child: AppImage(
+                    imageUrl: event.imageUrl,
+                    fit: BoxFit.cover,
+                    fallback: placeholder,
+                  ),
+                ),
+                Positioned(
+                  left: 12,
+                  top: 12,
+                  child: _buildEventBadge(event.category),
+                ),
+                Positioned(
+                  right: 12,
+                  top: 12,
+                  child: _buildAvailabilityPill(event),
+                ),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    event.title,
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          color: AppColors.textPrimary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 10),
+                  _buildEventMeta(
+                    Icons.calendar_today_outlined,
+                    _formatDate(event.dateTime),
+                  ),
+                  const SizedBox(height: 7),
+                  _buildEventMeta(Icons.location_on_outlined, event.location),
+                  const SizedBox(height: 14),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(child: _buildPriceBlock(event)),
+                      const SizedBox(width: 12),
+                      _buildRating(event.rating),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEventMeta(IconData icon, String text) {
+    return Row(
+      children: [
+        Icon(icon, size: 16, color: AppColors.textMuted),
+        const SizedBox(width: 7),
+        Expanded(
+          child: Text(
+            text,
+            style: const TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: 12,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildEventBadge(String text) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceSoft,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: AppColors.orange20),
+      ),
+      child: Text(
+        text,
+        style: const TextStyle(
+          color: AppColors.primaryOrange,
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+        ),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+    );
+  }
+
+  Widget _buildAvailabilityPill(Event event) {
+    final isAvailable = event.availableTickets > 0;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(
+        color: isAvailable ? AppColors.successLight : AppColors.errorLight,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        isAvailable ? '${event.availableTickets} left' : 'Sold out',
+        style: TextStyle(
+          color: isAvailable ? AppColors.success : AppColors.error,
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPriceBlock(Event event) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'From',
+          style: TextStyle(
+            color: AppColors.textMuted,
+            fontSize: 11,
+          ),
+        ),
+        Text(
+          CurrencyProvider.formatPrice(event.price, event.currency),
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                color: AppColors.textPrimary,
+                fontWeight: FontWeight.w700,
+              ),
+        ),
+        if (event.vipPrice != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              'VIP ${CurrencyProvider.formatPrice(event.vipPrice!, event.currency)}',
+              style: const TextStyle(
+                color: AppColors.primaryOrange,
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildRating(double rating) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      decoration: BoxDecoration(
+        color: AppColors.orange10,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.star, size: 16, color: AppColors.primaryOrange),
+          const SizedBox(width: 4),
+          Text(
+            rating.toStringAsFixed(1),
+            style: const TextStyle(
+              color: AppColors.primaryOrange,
+              fontWeight: FontWeight.w700,
+              fontSize: 12,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   /// Format date for display
   String _formatDate(DateTime dateTime) {
     final months = [
@@ -517,10 +973,11 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final currentUser = _authService.currentUser;
     final screens = [
-      _buildEventsList(),
+      _buildEventsListPolished(),
       ShopScreen(key: ValueKey('shop-$_shopReloadVersion')),
       RewardShopScreen(key: ValueKey('reward-$_rewardReloadVersion')),
-      WheelScreenTab(),
+      const WheelScreenTab(),
+      const MyOrdersScreen(),
       const ProfileScreen(),
     ];
 
@@ -530,10 +987,11 @@ class _HomeScreenState extends State<HomeScreen> {
         return false;
       },
       child: Scaffold(
-        backgroundColor: AppColors.white,
+        backgroundColor: AppColors.background,
         appBar: AppBar(
-          backgroundColor: AppColors.white,
+          backgroundColor: AppColors.background,
           elevation: 0,
+          surfaceTintColor: Colors.transparent,
           title: const Text(
             'AnticoEvent',
             style: TextStyle(
@@ -600,7 +1058,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ? () {
                         setState(() {
                           _selectedIndex =
-                              4; // Navigate to Profile tab (index 4)
+                              5; // Navigate to Profile tab (index 5)
                         });
                       }
                     : null,
@@ -672,9 +1130,19 @@ class _HomeScreenState extends State<HomeScreen> {
         bottomNavigationBar: Consumer<CartProvider>(
           builder: (context, cartProvider, child) {
             return BottomNavigationBar(
-              backgroundColor: AppColors.orange10,
+              type: BottomNavigationBarType.fixed,
+              backgroundColor: AppColors.surface,
               selectedItemColor: AppColors.primaryOrange,
               unselectedItemColor: AppColors.textMuted,
+              selectedLabelStyle: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+              ),
+              unselectedLabelStyle: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w500,
+              ),
+              showUnselectedLabels: true,
               currentIndex: _selectedIndex,
               onTap: (index) {
                 if (index == 0) {
@@ -705,6 +1173,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 const BottomNavigationBarItem(
                   icon: Icon(Icons.casino),
                   label: 'Wheel',
+                ),
+                const BottomNavigationBarItem(
+                  icon: Icon(Icons.local_shipping_outlined),
+                  label: 'Orders',
                 ),
                 const BottomNavigationBarItem(
                   icon: Icon(Icons.person),

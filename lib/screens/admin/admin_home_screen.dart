@@ -7,6 +7,7 @@ import '../../theme/app_colors.dart';
 import 'admin_access_denied.dart';
 import 'admin_events_screen.dart';
 import 'admin_products_screen.dart';
+import 'admin_orders_screen.dart';
 import 'admin_reviews_screen.dart';
 import 'admin_rewards_screen.dart';
 import 'admin_reservations_screen.dart';
@@ -79,6 +80,14 @@ class AdminHomeScreen extends StatelessWidget {
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute(
                   builder: (_) => const AdminReservationsScreen()),
+            ),
+          ),
+          _AdminTile(
+            title: 'Product Orders',
+            subtitle: 'Track and update product delivery states',
+            icon: Icons.local_shipping_outlined,
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const AdminOrdersScreen()),
             ),
           ),
           _AdminTile(

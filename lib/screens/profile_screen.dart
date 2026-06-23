@@ -377,8 +377,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             Text(
               reply,
               style: TextStyle(
-                color:
-                    isClosed ? Colors.green.shade900 : Colors.blue.shade900,
+                color: isClosed ? Colors.green.shade900 : Colors.blue.shade900,
                 fontSize: 12,
                 fontWeight: FontWeight.w500,
               ),
@@ -997,18 +996,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     );
                   },
                 ),
-              const SizedBox(height: 32),
-
-              Text(
-                'My Orders',
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      color: AppColors.textPrimary,
-                    ),
-              ),
-              const SizedBox(height: 12),
-              _buildProductOrdersSection(),
-              const SizedBox(height: 32),
-
               // Attended Events section
               Text(
                 'Attended Events',
@@ -1230,7 +1217,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _buildProductOrdersSection() {
+  Widget buildProductOrdersSection() {
     if (_productOrders.isEmpty) {
       return Container(
         width: double.infinity,

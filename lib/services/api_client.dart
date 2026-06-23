@@ -41,17 +41,18 @@ class ApiClient {
     try {
       final headers = _getHeaders();
       final url = Uri.parse('$baseUrl$endpoint');
-      
+
       print('API GET Request: $url');
-      
+
       final response = await http.get(url, headers: headers).timeout(
-        const Duration(seconds: 30),
-        onTimeout: () => throw Exception('Request timeout - server not responding'),
-      );
-      
+            const Duration(seconds: 30),
+            onTimeout: () =>
+                throw Exception('Request timeout - server not responding'),
+          );
+
       print('Response Status: ${response.statusCode}');
       print('Response Body: ${response.body}');
-      
+
       return _handleResponse(response);
     } catch (e) {
       print('GET request error: $e');
@@ -60,27 +61,31 @@ class ApiClient {
   }
 
   /// Make POST request
-  static Future<dynamic> post(String endpoint, {required Map<String, dynamic> body}) async {
+  static Future<dynamic> post(String endpoint,
+      {required Map<String, dynamic> body}) async {
     try {
       final headers = _getHeaders();
       final url = Uri.parse('$baseUrl$endpoint');
-      
+
       print('API POST Request: $url');
       print('Headers: $headers');
       print('Body: $body');
-      
-      final response = await http.post(
-        url,
-        headers: headers,
-        body: jsonEncode(body),
-      ).timeout(
-        const Duration(seconds: 30),
-        onTimeout: () => throw Exception('Request timeout - server not responding'),
-      );
-      
+
+      final response = await http
+          .post(
+            url,
+            headers: headers,
+            body: jsonEncode(body),
+          )
+          .timeout(
+            const Duration(seconds: 30),
+            onTimeout: () =>
+                throw Exception('Request timeout - server not responding'),
+          );
+
       print('Response Status: ${response.statusCode}');
       print('Response Body: ${response.body}');
-      
+
       return _handleResponse(response);
     } catch (e) {
       print('POST request error: $e');
@@ -89,22 +94,50 @@ class ApiClient {
   }
 
   /// Make PUT request
-  static Future<dynamic> put(String endpoint, {required Map<String, dynamic> body}) async {
+  static Future<dynamic> put(String endpoint,
+      {required Map<String, dynamic> body}) async {
     try {
       final headers = _getHeaders();
       final url = Uri.parse('$baseUrl$endpoint');
-      
-      final response = await http.put(
-        url,
-        headers: headers,
-        body: jsonEncode(body),
-      ).timeout(
-        const Duration(seconds: 30),
-        onTimeout: () => throw Exception('Request timeout - server not responding'),
-      );
+
+      final response = await http
+          .put(
+            url,
+            headers: headers,
+            body: jsonEncode(body),
+          )
+          .timeout(
+            const Duration(seconds: 30),
+            onTimeout: () =>
+                throw Exception('Request timeout - server not responding'),
+          );
       return _handleResponse(response);
     } catch (e) {
       throw Exception('PUT request failed: $e');
+    }
+  }
+
+  /// Make PATCH request
+  static Future<dynamic> patch(String endpoint,
+      {required Map<String, dynamic> body}) async {
+    try {
+      final headers = _getHeaders();
+      final url = Uri.parse('$baseUrl$endpoint');
+
+      final response = await http
+          .patch(
+            url,
+            headers: headers,
+            body: jsonEncode(body),
+          )
+          .timeout(
+            const Duration(seconds: 30),
+            onTimeout: () =>
+                throw Exception('Request timeout - server not responding'),
+          );
+      return _handleResponse(response);
+    } catch (e) {
+      throw Exception('PATCH request failed: $e');
     }
   }
 
@@ -113,11 +146,12 @@ class ApiClient {
     try {
       final headers = _getHeaders();
       final url = Uri.parse('$baseUrl$endpoint');
-      
+
       final response = await http.delete(url, headers: headers).timeout(
-        const Duration(seconds: 30),
-        onTimeout: () => throw Exception('Request timeout - server not responding'),
-      );
+            const Duration(seconds: 30),
+            onTimeout: () =>
+                throw Exception('Request timeout - server not responding'),
+          );
       return _handleResponse(response);
     } catch (e) {
       throw Exception('DELETE request failed: $e');
@@ -129,11 +163,11 @@ class ApiClient {
     final headers = {
       'Content-Type': 'application/json',
     };
-    
+
     if (_authToken != null) {
       headers['Authorization'] = 'Bearer $_authToken';
     }
-    
+
     return headers;
   }
 
@@ -156,7 +190,10 @@ class ApiClient {
       // Server error - try to get detailed message
       try {
         final errorBody = jsonDecode(body);
-        final message = errorBody['message'] ?? errorBody['error'] ?? errorBody['details'] ?? 'Server error';
+        final message = errorBody['message'] ??
+            errorBody['error'] ??
+            errorBody['details'] ??
+            'Server error';
         throw Exception('Server error ($statusCode): $message');
       } catch (parseError) {
         // If JSON parsing fails, return raw body
@@ -166,7 +203,10 @@ class ApiClient {
       // Bad request or validation error
       try {
         final errorBody = jsonDecode(body);
-        final message = errorBody['message'] ?? errorBody['error'] ?? errorBody['errors'] ?? 'Invalid request';
+        final message = errorBody['message'] ??
+            errorBody['error'] ??
+            errorBody['errors'] ??
+            'Invalid request';
         throw Exception('Validation error: $message');
       } catch (parseError) {
         throw Exception('Request validation failed: $body');
@@ -175,7 +215,8 @@ class ApiClient {
       // Other errors
       try {
         final errorBody = jsonDecode(body);
-        final message = errorBody['message'] ?? errorBody['error'] ?? 'Request failed';
+        final message =
+            errorBody['message'] ?? errorBody['error'] ?? 'Request failed';
         throw Exception('$message (Status: $statusCode)');
       } catch (parseError) {
         throw Exception('Request failed with status $statusCode: $body');

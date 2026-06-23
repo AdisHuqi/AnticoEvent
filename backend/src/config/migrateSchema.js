@@ -49,7 +49,7 @@ async function ensureRuntimeSchema() {
         id INT PRIMARY KEY AUTO_INCREMENT,
         user_id INT NOT NULL,
         payment_method VARCHAR(50) NOT NULL,
-        status VARCHAR(50) DEFAULT 'pending',
+        status VARCHAR(50) DEFAULT 'processing',
         shipping_method VARCHAR(100),
         shipping_country VARCHAR(100),
         subtotal_amount DECIMAL(10, 2) NOT NULL DEFAULT 0,
@@ -76,6 +76,10 @@ async function ensureRuntimeSchema() {
         FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
       )
     `);
+
+    await connection.query(
+      "UPDATE product_orders SET status = 'processing' WHERE status = 'pending'"
+    );
 
     const addedConfirmedAt = await ensureColumn(connection, {
       tableName: 'product_orders',
@@ -137,6 +141,21 @@ async function ensureRuntimeSchema() {
     ) {
       console.log('Database schema updated for product order confirmation support');
     }
+
+    await connection.query(`
+      CREATE TABLE IF NOT EXISTS stripe_checkout_sessions (
+        id INT PRIMARY KEY AUTO_INCREMENT,
+        stripe_session_id VARCHAR(255) NULL UNIQUE,
+        user_id INT NOT NULL,
+        checkout_type VARCHAR(30) NOT NULL,
+        payload JSON NOT NULL,
+        status VARCHAR(30) NOT NULL DEFAULT 'created',
+        related_id INT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+      )
+    `);
 
     await connection.query(`
       CREATE TABLE IF NOT EXISTS user_notifications (

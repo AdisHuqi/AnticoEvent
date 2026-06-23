@@ -24,6 +24,7 @@ const userRoutes = require('./routes/users');
 const cartRoutes = require('./routes/cart');
 const productOrderRoutes = require('./routes/productOrders');
 const notificationRoutes = require('./routes/notifications');
+const paymentRoutes = require('./routes/payments');
 
 // API Routes
 app.use('/api/auth', authRoutes);
@@ -38,6 +39,7 @@ app.use('/api/users', userRoutes);
 app.use('/api/cart', cartRoutes);
 app.use('/api/product-orders', productOrderRoutes);
 app.use('/api/notifications', notificationRoutes);
+app.use('/api/payments', paymentRoutes);
 
 // Health check
 app.get('/api/health', (req, res) => {
@@ -66,6 +68,12 @@ async function startServer() {
       console.log(`API Documentation: http://localhost:${PORT}/api`);
     });
   } catch (error) {
+    if (error.code === 'ECONNREFUSED') {
+      console.error(
+        `Failed to connect to MySQL at ${process.env.DB_HOST || 'localhost'}:${process.env.DB_PORT || 3306}. ` +
+          'Start your MySQL service, then run `npm run dev` again.'
+      );
+    }
     console.error('Failed to start server:', error);
     process.exit(1);
   }

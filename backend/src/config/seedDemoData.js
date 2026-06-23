@@ -586,11 +586,36 @@ async function main() {
   const connection = await db.getConnection();
 
   try {
+    if (!process.env.ADMIN_EMAIL || !process.env.ADMIN_PASSWORD) {
+      throw new Error('ADMIN_EMAIL and ADMIN_PASSWORD must be set in backend/.env before seeding demo admin data.');
+    }
+
+    const legacyAdminEmail = ['admin', 'example.com'].join('@');
+    const hashedAdminPassword = await bcrypt.hash(process.env.ADMIN_PASSWORD, 10);
+    await connection.query(
+      `UPDATE admins
+       SET username = ?, email = ?, password = ?, full_name = ?
+       WHERE email = ?`,
+      [
+        process.env.ADMIN_USERNAME || 'admin',
+        process.env.ADMIN_EMAIL,
+        hashedAdminPassword,
+        process.env.ADMIN_FULL_NAME || 'Antico Admin',
+        legacyAdminEmail,
+      ]
+    );
+    await connection.query(
+      `UPDATE admins
+       SET password = ?
+       WHERE email = ?`,
+      [hashedAdminPassword, process.env.ADMIN_EMAIL]
+    );
+
     const adminId = await ensureUser(connection, 'admins', {
-      username: 'admin',
-      email: 'admin@example.com',
-      password: 'admin123',
-      full_name: 'Antico Admin',
+      username: process.env.ADMIN_USERNAME || 'admin',
+      email: process.env.ADMIN_EMAIL,
+      password: process.env.ADMIN_PASSWORD,
+      full_name: process.env.ADMIN_FULL_NAME || 'Antico Admin',
     });
 
     const userId = await ensureUser(connection, 'users', {
@@ -617,7 +642,7 @@ async function main() {
 
     console.log('Demo accounts ready:');
     console.log('User: demo@anticoplatform.com / password123');
-    console.log('Admin: admin@example.com / admin123');
+    console.log('Admin account seeded from private environment variables.');
     console.log('Demo data seeded successfully.');
   } catch (error) {
     console.error('Error seeding demo data:', error);

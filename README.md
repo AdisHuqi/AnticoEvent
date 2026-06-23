@@ -198,8 +198,7 @@ flutter run
 - **Password**: `password123`
 
 ### Admin Account
-- **Email**: `admin@example.com`
-- **Password**: `admin123`
+- Admin credentials are configured privately in `backend/.env`.
 
 ### Features to Test
 

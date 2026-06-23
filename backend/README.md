@@ -41,6 +41,10 @@ DB_HOST=localhost
 DB_USER=root
 DB_PASSWORD=your_password
 DB_NAME=anticoplatform
+ADMIN_USERNAME=admin
+ADMIN_EMAIL=your_private_admin_email
+ADMIN_PASSWORD=your_private_admin_password
+ADMIN_SIGNUP_TOKEN=your_private_setup_token
 ```
 
 ### 4. Create Database and Tables
@@ -55,7 +59,7 @@ npm run db:seed
 
 Demo credentials:
 - `demo@anticoplatform.com` / `password123`
-- `admin@example.com` / `admin123`
+- Admin credentials are configured privately in `.env`.
 
 ### 6. Start the Server
 **Development Mode** (with auto-reload):
@@ -155,8 +159,8 @@ POST /api/auth/admin/login
 Content-Type: application/json
 
 {
-  "email": "admin@example.com",
-  "password": "admin123"
+  "email": "<private admin email>",
+  "password": "<private admin password>"
 }
 ```
 

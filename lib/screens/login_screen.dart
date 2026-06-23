@@ -4,7 +4,6 @@ import '../services/auth_service_backend.dart';
 import '../providers/coin_provider.dart';
 import '../providers/cart_provider.dart';
 import 'home_screen.dart';
-import 'admin/admin_home_screen.dart';
 import 'register_screen.dart';
 import '../theme/app_colors.dart';
 
@@ -20,7 +19,6 @@ class _LoginScreenState extends State<LoginScreen> {
   final _authService = AuthServiceBackend();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
-  bool _rememberDevice = false;
   bool _isLoading = false;
   String _errorMessage = '';
 
@@ -40,6 +38,10 @@ class _LoginScreenState extends State<LoginScreen> {
     }
     final usernameRegex = RegExp(r'^[a-zA-Z0-9._-]{3,}$');
     return usernameRegex.hasMatch(value);
+  }
+
+  String _friendlyLoginError(Object error) {
+    return 'Unable to sign in. Please check your username/email and password.';
   }
 
   /// Handle login action
@@ -69,14 +71,22 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
 
-    // Attempt login (user first, then admin fallback)
+    // Main app only accepts customer accounts. Admins use the separate admin app.
     try {
-      bool success = await _authService.loginUser(email: email, password: password);
-      if (!success) {
-        success = await _authService.adminLogin(email: email, password: password);
-      }
+      final success =
+          await _authService.loginUser(email: email, password: password);
 
       if (success && mounted) {
+        if (_authService.isAdmin) {
+          _authService.logout();
+          setState(() {
+            _errorMessage =
+                'Unable to sign in. Please check your username/email and password.';
+            _isLoading = false;
+          });
+          return;
+        }
+
         context.read<CartProvider>().resetLocal();
 
         // Load user coins from backend
@@ -94,10 +104,9 @@ class _LoginScreenState extends State<LoginScreen> {
 
         // Login successful - navigate to home
         if (mounted) {
-          final isAdmin = _authService.currentUser?.isAdmin == true;
           Navigator.of(context).pushReplacement(
             MaterialPageRoute(
-              builder: (context) => isAdmin ? const AdminHomeScreen() : const HomeScreen(),
+              builder: (context) => const HomeScreen(),
             ),
           );
         }
@@ -108,31 +117,9 @@ class _LoginScreenState extends State<LoginScreen> {
         });
       }
     } catch (e) {
-      final errorText = e.toString();
-      final shouldTryAdmin = errorText.contains('Unauthorized') ||
-          errorText.contains('Validation error') ||
-          errorText.contains('Invalid request');
-
-      if (shouldTryAdmin) {
-        try {
-          final adminSuccess = await _authService.adminLogin(
-            email: email,
-            password: password,
-          );
-          if (adminSuccess && mounted) {
-            Navigator.of(context).pushReplacement(
-              MaterialPageRoute(builder: (context) => const AdminHomeScreen()),
-            );
-            return;
-          }
-        } catch (_) {
-          // Fall through to show invalid credentials message below.
-        }
-      }
-
       if (mounted) {
         setState(() {
-          _errorMessage = shouldTryAdmin ? 'Invalid credentials' : 'Login error: $errorText';
+          _errorMessage = _friendlyLoginError(e);
           _isLoading = false;
         });
       }
@@ -168,251 +155,196 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final size = MediaQuery.of(context).size;
+    final isWide = size.width >= 720;
+
     return Scaffold(
-      backgroundColor: AppColors.white,
-      body: SingleChildScrollView(
-        padding: EdgeInsets.symmetric(
-          horizontal: 24.0,
-          vertical: MediaQuery.of(context).padding.top + 32,
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            // Logo/Title
-            Container(
-              padding: const EdgeInsets.only(bottom: 32),
-              child: Column(
-                children: [
-                  SizedBox(
-                    height: 340,
-                    child: Image.asset(
-                      'assets/images/antico_event_logo.png',
-                      fit: BoxFit.contain,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 24),
-
-            // Email Field
-            TextField(
-              controller: _emailController,
-              style: const TextStyle(color: AppColors.textPrimary),
-              decoration: InputDecoration(
-                hintText: 'Username or Email',
-                hintStyle: const TextStyle(color: AppColors.textMuted),
-                filled: true,
-                fillColor: AppColors.orange10,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
-                  borderSide: const BorderSide(color: AppColors.orange20),
+      backgroundColor: AppColors.background,
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: isWide ? 440 : 520),
+              child: Container(
+                padding: const EdgeInsets.all(22),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.border),
                 ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
-                  borderSide: const BorderSide(color: AppColors.orange20),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
-                  borderSide: const BorderSide(color: AppColors.primaryOrange, width: 2),
-                ),
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 14,
-                ),
-              ),
-              enabled: !_isLoading,
-            ),
-            const SizedBox(height: 16),
-
-            // Password Field
-            TextField(
-              controller: _passwordController,
-              obscureText: true,
-              style: const TextStyle(color: AppColors.textPrimary),
-              decoration: InputDecoration(
-                hintText: 'Password',
-                hintStyle: const TextStyle(color: AppColors.textMuted),
-                filled: true,
-                fillColor: AppColors.orange10,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
-                  borderSide: const BorderSide(color: AppColors.orange20),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
-                  borderSide: const BorderSide(color: AppColors.orange20),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
-                  borderSide: const BorderSide(color: AppColors.primaryOrange, width: 2),
-                ),
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 14,
-                ),
-              ),
-              enabled: !_isLoading,
-            ),
-            const SizedBox(height: 8),
-
-            // Remember device
-            Align(
-              alignment: Alignment.centerLeft,
-              child: InkWell(
-                onTap: _isLoading
-                    ? null
-                    : () {
-                        setState(() {
-                          _rememberDevice = !_rememberDevice;
-                        });
-                      },
-                borderRadius: BorderRadius.circular(8),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Checkbox(
-                      value: _rememberDevice,
-                      onChanged: _isLoading
-                          ? null
-                          : (value) {
-                              setState(() {
-                                _rememberDevice = value ?? false;
-                              });
-                            },
-                      activeColor: AppColors.primaryOrange,
-                      side: const BorderSide(color: AppColors.textMuted),
+                    Center(
+                      child: Image.asset(
+                        'assets/images/antico_event_logo.png',
+                        height: 150,
+                        fit: BoxFit.contain,
+                      ),
                     ),
-                    const Text(
-                      'Remember this device',
-                      style: TextStyle(color: AppColors.textMuted, fontSize: 12),
+                    const SizedBox(height: 12),
+                    Text(
+                      'Welcome back',
+                      textAlign: TextAlign.center,
+                      style:
+                          Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Sign in to manage bookings, rewards, and event orders.',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                    const SizedBox(height: 24),
+                    _buildAuthField(
+                      controller: _emailController,
+                      hint: 'Username or email',
+                      icon: Icons.person_outline,
+                      enabled: !_isLoading,
+                    ),
+                    const SizedBox(height: 14),
+                    _buildAuthField(
+                      controller: _passwordController,
+                      hint: 'Password',
+                      icon: Icons.lock_outline,
+                      obscureText: true,
+                      enabled: !_isLoading,
+                    ),
+                    if (_errorMessage.isNotEmpty) ...[
+                      const SizedBox(height: 14),
+                      _buildErrorMessage(),
+                    ],
+                    const SizedBox(height: 22),
+                    SizedBox(
+                      height: 50,
+                      child: ElevatedButton(
+                        onPressed: _isLoading ? null : _handleLogin,
+                        child: _isLoading
+                            ? const SizedBox(
+                                height: 20,
+                                width: 20,
+                                child: CircularProgressIndicator(
+                                  valueColor: AlwaysStoppedAnimation<Color>(
+                                    AppColors.white,
+                                  ),
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Text(
+                                'Sign In',
+                                style: TextStyle(
+                                  color: AppColors.white,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    const Row(
+                      children: [
+                        Expanded(child: Divider(color: AppColors.divider)),
+                        Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 10),
+                          child: Text(
+                            'or',
+                            style: TextStyle(
+                              color: AppColors.textMuted,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                        Expanded(child: Divider(color: AppColors.divider)),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    SizedBox(
+                      height: 50,
+                      child: OutlinedButton.icon(
+                        onPressed: _isLoading ? null : _handleGuestLogin,
+                        icon: const Icon(Icons.explore_outlined, size: 18),
+                        label: const Text(
+                          'Continue as Guest',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 22),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Text(
+                          'Need an account? ',
+                          style: TextStyle(
+                            color: AppColors.textSecondary,
+                            fontSize: 14,
+                          ),
+                        ),
+                        GestureDetector(
+                          onTap: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (context) => const RegisterScreen(),
+                              ),
+                            );
+                          },
+                          child: const Text(
+                            'Register',
+                            style: TextStyle(
+                              color: AppColors.primaryOrange,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
               ),
             ),
-            const SizedBox(height: 24),
-
-            // Error Message
-            if (_errorMessage.isNotEmpty)
-              Container(
-                padding: const EdgeInsets.all(12),
-                margin: const EdgeInsets.only(bottom: 16),
-                decoration: BoxDecoration(
-                  color: AppColors.errorLight,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: AppColors.error),
-                ),
-                child: Text(
-                  _errorMessage,
-                  style: const TextStyle(color: AppColors.error, fontSize: 12),
-                ),
-              ),
-
-            // Login Button
-            SizedBox(
-              width: double.infinity,
-              height: 48,
-              child: ElevatedButton(
-                onPressed: _isLoading ? null : _handleLogin,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primaryOrange,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                ),
-                child: _isLoading
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(
-                          valueColor: AlwaysStoppedAnimation<Color>(
-                            AppColors.white,
-                          ),
-                          strokeWidth: 2,
-                        ),
-                      )
-                    : const Text(
-                        'Sign In',
-                        style: TextStyle(
-                          color: AppColors.textPrimary,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            // Divider with text
-            Row(
-              children: const [
-                Expanded(child: Divider(color: AppColors.divider)),
-                Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 8),
-                  child: Text(
-                    'OR',
-                    style: TextStyle(color: AppColors.textMuted, fontSize: 12),
-                  ),
-                ),
-                Expanded(child: Divider(color: AppColors.divider)),
-              ],
-            ),
-            const SizedBox(height: 16),
-
-            // Guest Login Button
-            SizedBox(
-              width: double.infinity,
-              height: 48,
-              child: OutlinedButton(
-                onPressed: _isLoading ? null : _handleGuestLogin,
-                style: OutlinedButton.styleFrom(
-                  side: const BorderSide(color: AppColors.primaryOrange),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                ),
-                child: const Text(
-                  'Continue as Guest',
-                  style: TextStyle(
-                    color: AppColors.primaryOrange,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 24),
-
-            // Register Link
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  'Don\'t have an account? ',
-                  style: const TextStyle(color: AppColors.textSecondary, fontSize: 14),
-                ),
-                GestureDetector(
-                  onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (context) => const RegisterScreen(),
-                      ),
-                    );
-                  },
-                  child: const Text(
-                    'Register',
-                    style: TextStyle(
-                      color: AppColors.primaryOrange,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
+          ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildAuthField({
+    required TextEditingController controller,
+    required String hint,
+    required IconData icon,
+    bool obscureText = false,
+    bool enabled = true,
+  }) {
+    return TextField(
+      controller: controller,
+      obscureText: obscureText,
+      style: const TextStyle(color: AppColors.textPrimary),
+      decoration: InputDecoration(
+        hintText: hint,
+        prefixIcon: Icon(icon, color: AppColors.textMuted),
+      ),
+      enabled: enabled,
+    );
+  }
+
+  Widget _buildErrorMessage() {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.errorLight,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AppColors.error.withOpacity(0.35)),
+      ),
+      child: Text(
+        _errorMessage,
+        style: const TextStyle(color: AppColors.error, fontSize: 12),
       ),
     );
   }

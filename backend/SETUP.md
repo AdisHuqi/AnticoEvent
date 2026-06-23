@@ -47,6 +47,10 @@ DB_PASSWORD=your_password
 DB_NAME=anticoplatform
 PORT=5000
 JWT_SECRET=your_secret_key
+ADMIN_USERNAME=admin
+ADMIN_EMAIL=your_private_admin_email
+ADMIN_PASSWORD=your_private_admin_password
+ADMIN_SIGNUP_TOKEN=your_private_setup_token
 ```
 
 ## Data Migrated to Backend
@@ -166,8 +170,7 @@ Should return:
 ## Admin Credentials
 
 After seeding, use these to log in as admin:
-- **Email**: admin@anticoplatform.com
-- **Password**: admin123
+- Admin credentials are configured privately in `.env`.
 
 ⚠️ **IMPORTANT**: Change these credentials in production!
 

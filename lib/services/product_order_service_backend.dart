@@ -1,5 +1,6 @@
 import '../models/product_order.dart';
 import 'api_client.dart';
+import 'payment_service_backend.dart';
 
 class ProductOrderServiceBackend {
   static double _toDouble(dynamic value) {
@@ -22,6 +23,9 @@ class ProductOrderServiceBackend {
     required String shippingMethod,
     required String shippingCountry,
     double discountPercent = 0,
+    double shippingFee = 0,
+    Map<String, dynamic>? shippingInfo,
+    String? paymentMethodId,
   }) async {
     try {
       final response = await ApiClient.post(
@@ -32,6 +36,8 @@ class ProductOrderServiceBackend {
           'shipping_method': shippingMethod,
           'shipping_country': shippingCountry,
           'discount_percent': discountPercent,
+          'shipping_fee': shippingFee,
+          if (shippingInfo != null) 'shipping_info': shippingInfo,
         },
       );
 
@@ -39,6 +45,34 @@ class ProductOrderServiceBackend {
     } catch (e) {
       throw Exception('Failed to create product order: $e');
     }
+  }
+
+  static Future<void> startStripeOrderCheckout({
+    required String title,
+    required List<Map<String, dynamic>> items,
+    required String shippingMethod,
+    required String shippingCountry,
+    required double amount,
+    double discountPercent = 0,
+    double shippingFee = 0,
+    Map<String, dynamic>? shippingInfo,
+    String? paymentMethodId,
+  }) async {
+    await PaymentServiceBackend.startStripeCheckout(
+      type: 'product',
+      title: title,
+      amount: amount,
+      paymentMethodId: paymentMethodId,
+      order: {
+        'items': items,
+        'payment_method': 'card',
+        'shipping_method': shippingMethod,
+        'shipping_country': shippingCountry,
+        'discount_percent': discountPercent,
+        'shipping_fee': shippingFee,
+        if (shippingInfo != null) 'shipping_info': shippingInfo,
+      },
+    );
   }
 
   static Future<List<ProductOrder>> getMyOrders() async {
@@ -165,6 +199,37 @@ class ProductOrderServiceBackend {
       return response['message'] != null;
     } catch (e) {
       throw Exception('Failed to update issue ticket: $e');
+    }
+  }
+
+  static Future<List<Map<String, dynamic>>> getAllOrdersAdmin() async {
+    try {
+      final response = await ApiClient.get('/product-orders/admin');
+      final orders = response['orders'];
+      if (orders is! List) {
+        return const [];
+      }
+      return orders
+          .whereType<Map>()
+          .map((order) => Map<String, dynamic>.from(order))
+          .toList();
+    } catch (e) {
+      throw Exception('Failed to fetch product orders: $e');
+    }
+  }
+
+  static Future<bool> updateOrderStatusAdmin({
+    required String orderId,
+    required String status,
+  }) async {
+    try {
+      final response = await ApiClient.patch(
+        '/product-orders/admin/$orderId/status',
+        body: {'status': status},
+      );
+      return response['message'] != null;
+    } catch (e) {
+      throw Exception('Failed to update product order status: $e');
     }
   }
 }

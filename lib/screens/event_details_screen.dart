@@ -1663,7 +1663,7 @@ class _EventDetailsScreenState extends State<EventDetailsScreen> {
         eventId: widget.event.id,
         eventTitle: widget.event.title,
         ticketCount: _ticketsToBook,
-        totalPrice: totalPrice,
+        totalPrice: totalPrice.toDouble(),
         isVIPTicket: _isVipFestivalTicket,
       );
 

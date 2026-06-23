@@ -6,7 +6,7 @@ import 'providers/currency_provider.dart';
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/register_screen.dart';
-import 'screens/admin/admin_home_screen.dart';
+import 'screens/payment_result_screen.dart';
 import 'services/auth_service_backend.dart';
 import 'theme/app_theme.dart';
 
@@ -47,7 +47,10 @@ class AnticoEventApp extends StatelessWidget {
           '/login': (context) => const LoginScreen(),
           '/register': (context) => const RegisterScreen(),
           '/home': (context) => const HomeScreen(),
-          '/admin': (context) => const AdminHomeScreen(),
+          '/payment-success': (context) =>
+              const PaymentResultScreen(success: true),
+          '/payment-failed': (context) =>
+              const PaymentResultScreen(success: false),
         },
       ),
     );
@@ -57,7 +60,11 @@ class AnticoEventApp extends StatelessWidget {
   Widget _getInitialScreen() {
     final authService = AuthServiceBackend();
     if (authService.isLoggedIn) {
-      return authService.isAdmin ? const AdminHomeScreen() : const HomeScreen();
+      if (authService.isAdmin) {
+        authService.logout();
+        return const LoginScreen();
+      }
+      return const HomeScreen();
     } else {
       return const LoginScreen();
     }

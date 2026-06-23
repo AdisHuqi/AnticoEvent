@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../models/reward.dart';
 import '../theme/app_colors.dart';
+import '../utils/payment_input_formatters.dart';
 
 class TicketCheckoutOptionTile extends StatelessWidget {
   final String title;
@@ -225,95 +227,29 @@ class TicketPaymentSection extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         Container(
-          padding: const EdgeInsets.all(4),
+          padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
             color: AppColors.orange10,
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(12),
             border: Border.all(color: AppColors.orange20),
           ),
-          child: Row(
+          child: const Row(
             children: [
-              _PaymentTab(
-                label: 'Card',
-                icon: Icons.credit_card,
-                selected: paymentMethod == 'card',
-                enabled: enabled,
-                onTap: () => onChanged('card'),
-              ),
-              const SizedBox(width: 6),
-              _PaymentTab(
-                label: 'PayPal',
-                icon: Icons.account_balance_wallet_outlined,
-                selected: paymentMethod == 'paypal',
-                enabled: enabled,
-                onTap: () => onChanged('paypal'),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-        AnimatedSwitcher(
-          duration: const Duration(milliseconds: 180),
-          child: paymentMethod == 'paypal'
-              ? const _PayPalPaymentFields()
-              : const _CardPaymentFields(),
-        ),
-      ],
-    );
-  }
-}
-
-class _PaymentTab extends StatelessWidget {
-  final String label;
-  final IconData icon;
-  final bool selected;
-  final bool enabled;
-  final VoidCallback onTap;
-
-  const _PaymentTab({
-    required this.label,
-    required this.icon,
-    required this.selected,
-    required this.enabled,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: GestureDetector(
-        onTap: enabled ? onTap : null,
-        child: Container(
-          height: 42,
-          decoration: BoxDecoration(
-            color: selected ? AppColors.white : Colors.transparent,
-            borderRadius: BorderRadius.circular(8),
-            border: selected ? Border.all(color: AppColors.orange20) : null,
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                icon,
-                size: 18,
-                color: selected
-                    ? AppColors.primaryOrange
-                    : AppColors.textSecondary,
-              ),
-              const SizedBox(width: 8),
+              Icon(Icons.credit_card, color: AppColors.primaryOrange),
+              SizedBox(width: 10),
               Text(
-                label,
+                'Card',
                 style: TextStyle(
-                  color: selected
-                      ? AppColors.primaryOrange
-                      : AppColors.textSecondary,
+                  color: AppColors.textPrimary,
                   fontWeight: FontWeight.w700,
                 ),
               ),
             ],
           ),
         ),
-      ),
+        const SizedBox(height: 12),
+        const _CardPaymentFields(),
+      ],
     );
   }
 }
@@ -338,6 +274,7 @@ class _CardPaymentFields extends StatelessWidget {
           icon: Icons.credit_card,
           keyboardType: TextInputType.number,
           textInputAction: TextInputAction.next,
+          inputFormatters: [CardNumberInputFormatter()],
         ),
         SizedBox(height: 10),
         Row(
@@ -348,6 +285,7 @@ class _CardPaymentFields extends StatelessWidget {
                 icon: Icons.calendar_today_outlined,
                 keyboardType: TextInputType.datetime,
                 textInputAction: TextInputAction.next,
+                inputFormatters: [ExpiryDateInputFormatter()],
               ),
             ),
             SizedBox(width: 10),
@@ -356,36 +294,10 @@ class _CardPaymentFields extends StatelessWidget {
                 label: 'CVC',
                 icon: Icons.lock_outline,
                 keyboardType: TextInputType.number,
+                inputFormatters: [FixedLengthDigitsInputFormatter(4)],
               ),
             ),
           ],
-        ),
-      ],
-    );
-  }
-}
-
-class _PayPalPaymentFields extends StatelessWidget {
-  const _PayPalPaymentFields();
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      key: const ValueKey('paypal-payment-fields'),
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: const [
-        _PaymentTextField(
-          label: 'PayPal email',
-          icon: Icons.email_outlined,
-          keyboardType: TextInputType.emailAddress,
-        ),
-        SizedBox(height: 8),
-        Text(
-          'You will be redirected to PayPal after confirming payment.',
-          style: TextStyle(
-            color: AppColors.textSecondary,
-            fontSize: 12,
-          ),
         ),
       ],
     );
@@ -398,6 +310,7 @@ class _PaymentTextField extends StatelessWidget {
   final IconData icon;
   final TextInputType? keyboardType;
   final TextInputAction? textInputAction;
+  final List<TextInputFormatter>? inputFormatters;
 
   const _PaymentTextField({
     required this.label,
@@ -405,6 +318,7 @@ class _PaymentTextField extends StatelessWidget {
     required this.icon,
     this.keyboardType,
     this.textInputAction,
+    this.inputFormatters,
   });
 
   @override
@@ -412,6 +326,7 @@ class _PaymentTextField extends StatelessWidget {
     return TextField(
       keyboardType: keyboardType,
       textInputAction: textInputAction,
+      inputFormatters: inputFormatters,
       decoration: InputDecoration(
         labelText: label,
         hintText: hintText,
@@ -447,8 +362,6 @@ class TicketPaymentSuccessDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final methodLabel = paymentMethod == 'paypal' ? 'PayPal' : 'card';
-
     return AlertDialog(
       backgroundColor: AppColors.white,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -481,7 +394,7 @@ class TicketPaymentSuccessDialog extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            '$title is booked. Your $methodLabel payment of $amount was confirmed.',
+            '$title is booked. Your card payment of $amount was confirmed.',
             textAlign: TextAlign.center,
             style: const TextStyle(
               color: AppColors.textSecondary,

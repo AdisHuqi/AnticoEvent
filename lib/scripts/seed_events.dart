@@ -1,10 +1,18 @@
 import 'package:http/http.dart' as http;
 import 'dart:convert';
+import 'dart:io';
 
 void main() async {
   print('🌱 Seeding events to database...\n');
 
   const baseUrl = 'http://localhost:5000/api';
+  final adminEmail = Platform.environment['ADMIN_EMAIL'];
+  final adminPassword = Platform.environment['ADMIN_PASSWORD'];
+
+  if (adminEmail == null || adminPassword == null) {
+    print('Set ADMIN_EMAIL and ADMIN_PASSWORD before running this seed script.');
+    return;
+  }
   
   // Get admin token first
   print('🔐 Authenticating as admin...');
@@ -15,8 +23,8 @@ void main() async {
       Uri.parse('$baseUrl/auth/admin/login'),
       headers: {'Content-Type': 'application/json'},
       body: jsonEncode({
-        'email': 'admin@example.com',
-        'password': 'admin123',
+        'email': adminEmail,
+        'password': adminPassword,
       }),
     );
 

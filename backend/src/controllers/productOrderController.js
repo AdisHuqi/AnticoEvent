@@ -7,6 +7,14 @@ function toNumber(value) {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
+const TRACKING_STATUSES = new Set([
+  'processing',
+  'packing',
+  'shipped',
+  'delivered',
+  'completed',
+]);
+
 exports.createProductOrder = async (req, res) => {
   let connection;
 
@@ -18,6 +26,7 @@ exports.createProductOrder = async (req, res) => {
       shipping_method,
       shipping_country,
       discount_percent,
+      shipping_fee,
     } = req.body;
 
     if (!Array.isArray(items) || items.length === 0) {
@@ -89,8 +98,9 @@ exports.createProductOrder = async (req, res) => {
     }
 
     const resolvedDiscountPercent = Math.max(0, toNumber(discount_percent));
+    const resolvedShippingFee = Math.max(0, toNumber(shipping_fee));
     const discountAmount = subtotalAmount * (resolvedDiscountPercent / 100);
-    const totalAmount = Math.max(0, subtotalAmount - discountAmount);
+    const totalAmount = Math.max(0, subtotalAmount - discountAmount + resolvedShippingFee);
 
     const [orderResult] = await connection.query(
       `INSERT INTO product_orders
@@ -100,7 +110,7 @@ exports.createProductOrder = async (req, res) => {
       [
         userId,
         payment_method,
-        'pending',
+        'processing',
         shipping_method || null,
         shipping_country || null,
         subtotalAmount,
@@ -392,6 +402,123 @@ exports.getAllIssueTickets = async (req, res) => {
     return res.status(200).json({ tickets: Array.from(grouped.values()) });
   } catch (error) {
     console.error('Get all issue tickets error:', error);
+    return res.status(500).json({ message: 'Server error', error: error.message });
+  }
+};
+
+exports.getAllProductOrdersAdmin = async (req, res) => {
+  try {
+    const connection = await db.getConnection();
+
+    const [orders] = await connection.query(
+      `SELECT
+         po.id,
+         po.user_id,
+         po.payment_method,
+         po.status,
+         po.confirmed_received_at,
+         po.issue_message,
+         po.issue_reported_at,
+         po.ticket_status,
+         po.shipping_method,
+         po.shipping_country,
+         po.subtotal_amount,
+         po.discount_percent,
+         po.discount_amount,
+         po.total_amount,
+         po.created_at,
+         po.updated_at,
+         u.username,
+         u.email,
+         poi.product_id,
+         poi.product_title,
+         poi.unit_price,
+         poi.quantity,
+         poi.line_total
+       FROM product_orders po
+       JOIN users u ON u.id = po.user_id
+       LEFT JOIN product_order_items poi ON poi.order_id = po.id
+       ORDER BY po.created_at DESC, poi.id ASC`
+    );
+
+    connection.release();
+
+    const grouped = new Map();
+    for (const row of orders) {
+      if (!grouped.has(row.id)) {
+        grouped.set(row.id, {
+          id: row.id,
+          user_id: row.user_id,
+          username: row.username,
+          email: row.email,
+          payment_method: row.payment_method,
+          status: row.status,
+          confirmed_received_at: row.confirmed_received_at,
+          issue_message: row.issue_message,
+          issue_reported_at: row.issue_reported_at,
+          ticket_status: row.ticket_status,
+          shipping_method: row.shipping_method,
+          shipping_country: row.shipping_country,
+          subtotal_amount: row.subtotal_amount,
+          discount_percent: row.discount_percent,
+          discount_amount: row.discount_amount,
+          total_amount: row.total_amount,
+          created_at: row.created_at,
+          updated_at: row.updated_at,
+          items: [],
+        });
+      }
+
+      if (row.product_id != null) {
+        grouped.get(row.id).items.push({
+          product_id: row.product_id,
+          product_title: row.product_title,
+          unit_price: row.unit_price,
+          quantity: row.quantity,
+          line_total: row.line_total,
+        });
+      }
+    }
+
+    return res.status(200).json({ orders: Array.from(grouped.values()) });
+  } catch (error) {
+    console.error('Get all product orders error:', error);
+    return res.status(500).json({ message: 'Server error', error: error.message });
+  }
+};
+
+exports.updateProductOrderStatusAdmin = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const status = (req.body?.status ?? '').toString().trim().toLowerCase();
+
+    if (!TRACKING_STATUSES.has(status)) {
+      return res.status(400).json({
+        message: 'Status must be processing, packing, shipped, delivered, or completed',
+      });
+    }
+
+    const connection = await db.getConnection();
+    const [result] = await connection.query(
+      `UPDATE product_orders
+       SET status = ?,
+           confirmed_received_at = CASE
+             WHEN ? IN ('delivered', 'completed') AND confirmed_received_at IS NULL THEN NOW()
+             ELSE confirmed_received_at
+           END
+       WHERE id = ?`,
+      [status, status, id]
+    );
+
+    connection.release();
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ message: 'Order not found' });
+    }
+
+    return res.status(200).json({ message: 'Order status updated successfully' });
+  } catch (error) {
+    console.error('Update product order status error:', error);
     return res.status(500).json({ message: 'Server error', error: error.message });
   }
 };
