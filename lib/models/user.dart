@@ -37,7 +37,7 @@ class User {
   factory User.guest() {
     return User(
       id: 'guest_${DateTime.now().millisecondsSinceEpoch}',
-      email: 'guest@anticoplatform.com',
+      email: 'guest@example.org',
       password: '',
       registeredAt: DateTime.now(),
       isGuest: true,

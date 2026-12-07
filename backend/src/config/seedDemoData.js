@@ -620,17 +620,17 @@ async function main() {
 
     const userId = await ensureUser(connection, 'users', {
       username: 'demo',
-      email: 'demo@anticoplatform.com',
+      email: 'demo@example.org',
       password: 'password123',
       full_name: 'Demo User',
-      phone: '+355690000000',
+      phone: '+1 202 555 0100',
       coins: 2500,
     });
 
     await connection.query('UPDATE users SET coins = ?, full_name = ?, phone = ? WHERE id = ?', [
       2500,
       'Demo User',
-      '+355690000000',
+      '+1 202 555 0100',
       userId,
     ]);
 
@@ -641,7 +641,7 @@ async function main() {
     await seedReviews(connection, userId, productIds);
 
     console.log('Demo accounts ready:');
-    console.log('User: demo@anticoplatform.com / password123');
+    console.log('User: demo@example.org / password123');
     console.log('Admin account seeded from private environment variables.');
     console.log('Demo data seeded successfully.');
   } catch (error) {

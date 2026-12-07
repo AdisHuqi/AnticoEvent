@@ -58,7 +58,7 @@ npm run db:seed
 ```
 
 Demo credentials:
-- `demo@anticoplatform.com` / `password123`
+- `demo@example.org` / `password123`
 - Admin credentials are configured privately in `.env`.
 
 ### 6. Start the Server
@@ -142,7 +142,7 @@ Content-Type: application/json
 ```json
 {
   "message": "Login successful",
-  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "token": "<session-token>",
   "user": {
     "id": 1,
     "username": "john_doe",

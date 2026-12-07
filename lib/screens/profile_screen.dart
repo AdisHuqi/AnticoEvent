@@ -1120,7 +1120,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           const SizedBox(height: 8),
           Text(
-            _user?.email ?? 'guest@anticoplatform.com',
+            _user?.email ?? 'guest@example.org',
             style: TextStyle(
               color: AppColors.textSecondary,
               fontSize: 14,

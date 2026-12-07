@@ -191,7 +191,7 @@ flutter run
 ## 🎮 Testing the Application
 
 ### Demo Account
-- **Email**: `demo@anticoplatform.com`
+- **Email**: `demo@example.org`
 - **Password**: `password123`
 
 ### Admin Account
