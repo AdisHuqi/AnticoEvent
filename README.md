@@ -1,13 +1,10 @@
-# 🎉 AnticoEvent - Event Reservation & Merchandise Platform
+![AnticoEvent rewards, seat selection and merchandise screens](media/project-cover.gif)
 
-## Developer
-- **Adis Huqi**
+# AnticoEvent
 
----
+Reserve an event seat, browse merchandise and spin the daily rewards wheel in a Flutter app built by Adis Huqi. An Express API backed by MySQL connects reservations, orders and rewards to each account.
 
-## 📱 Application Description
-
-**AnticoEvent** is a gamified Flutter application that combines event ticketing, merchandise shopping, and an engaging daily Wheel of Fortune reward system. The platform provides users with an intuitive interface to browse and book tickets for upcoming events, purchase merchandise, spin the daily wheel for rewards, and manage their profile.
+[Quick start](QUICKSTART.md) · [App screenshots](screenshots) · [Backend](backend)
 
 ### Core Functionality:
 - **🔐 Authentication System** - Login, registration, and guest mode access
@@ -53,7 +50,7 @@
 
 ```
 AnticoEvent/
-??? backend/                           # Node.js + Express + MySQL backend
+├── backend/                           # Node.js + Express + MySQL backend
 ├── lib/
 │   ├── main.dart                          # App entry point & theme configuration
 │   ├── models/                            # Data models
@@ -340,6 +337,3 @@ The `screenshots/` folder should contain at least 3 screenshots showing:
 For questions or issues, please contact the development team.
 
 ---
-
-
-
